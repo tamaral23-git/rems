@@ -1,0 +1,2137 @@
+{
+  "status": "passed",
+  "baseline_rows": 641016,
+  "requested_targets": [
+    641016,
+    1980000
+  ],
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.39",
+  "sqlite": "3.45.1",
+  "repeats": 3,
+  "stages": [
+    {
+      "measurements": 641016,
+      "synthetic_rows": 0,
+      "growth_seconds_both": 6.060581654310226e-07,
+      "end": "2026-11-28T04:27:13+00:00",
+      "storage": {
+        "legacy": {
+          "file_bytes": 132915200,
+          "page_size": 4096,
+          "pages": 32450,
+          "free_pages": 0,
+          "index_bytes": 46956544
+        },
+        "compact": {
+          "file_bytes": 30945280,
+          "page_size": 4096,
+          "pages": 7555,
+          "free_pages": 0,
+          "index_bytes": 11235328
+        }
+      },
+      "queries": [
+        {
+          "query": "latest_by_stream",
+          "args": [],
+          "legacy": {
+            "first_ms": 95.923,
+            "median_ms": 95.923,
+            "max_ms": 96.488,
+            "trials_ms": [
+              95.923,
+              95.388,
+              96.488
+            ],
+            "digest": "0aa22e6ed759855e7600d9674c1a5149b4f7fb1c389fd3c968385fc0ae3a0035",
+            "rows": 19
+          },
+          "compact": {
+            "first_ms": 646.218,
+            "median_ms": 649.605,
+            "max_ms": 650.438,
+            "trials_ms": [
+              646.218,
+              650.438,
+              649.605
+            ],
+            "digest": "0aa22e6ed759855e7600d9674c1a5149b4f7fb1c389fd3c968385fc0ae3a0035",
+            "rows": 19
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_reception_by_device",
+          "args": [],
+          "legacy": {
+            "first_ms": 621.634,
+            "median_ms": 540.357,
+            "max_ms": 621.634,
+            "trials_ms": [
+              621.634,
+              539.258,
+              540.357
+            ],
+            "digest": "b98075f72cd3198d14c49751a9b54e99abd3ac1114099ea76221a01e925b61ba",
+            "rows": 7
+          },
+          "compact": {
+            "first_ms": 1812.048,
+            "median_ms": 1812.048,
+            "max_ms": 1926.346,
+            "trials_ms": [
+              1812.048,
+              1810.356,
+              1926.346
+            ],
+            "digest": "b98075f72cd3198d14c49751a9b54e99abd3ac1114099ea76221a01e925b61ba",
+            "rows": 7
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_environment_observation",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter"
+          ],
+          "legacy": {
+            "first_ms": 49.74,
+            "median_ms": 48.943,
+            "max_ms": 49.74,
+            "trials_ms": [
+              49.74,
+              48.943,
+              48.903
+            ],
+            "digest": "97ab993bb0d91be445e69c19ab7533651675ef0502eea5cef295f6709fe14e6d",
+            "rows": 1
+          },
+          "compact": {
+            "first_ms": 165.327,
+            "median_ms": 164.23,
+            "max_ms": 165.327,
+            "trials_ms": [
+              165.327,
+              164.23,
+              163.229
+            ],
+            "digest": "97ab993bb0d91be445e69c19ab7533651675ef0502eea5cef295f6709fe14e6d",
+            "rows": 1
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2026-11-28T03:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.164,
+            "median_ms": 0.098,
+            "max_ms": 0.164,
+            "trials_ms": [
+              0.164,
+              0.098,
+              0.088
+            ],
+            "digest": "fe9788e4fa5fd596bd4bbf8db4f948d1f07b15a81524ddbc0c74baa63277644d",
+            "rows": 60
+          },
+          "compact": {
+            "first_ms": 119.78,
+            "median_ms": 119.78,
+            "max_ms": 120.523,
+            "trials_ms": [
+              119.78,
+              119.589,
+              120.523
+            ],
+            "digest": "fe9788e4fa5fd596bd4bbf8db4f948d1f07b15a81524ddbc0c74baa63277644d",
+            "rows": 60
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2026-11-28T03:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.138,
+            "median_ms": 0.071,
+            "max_ms": 0.138,
+            "trials_ms": [
+              0.138,
+              0.071,
+              0.067
+            ],
+            "digest": "093ecb9b0766e84b22dd2503f88ebca90f5a05a5d6efc24afa0f7f571453c67e",
+            "rows": 60
+          },
+          "compact": {
+            "first_ms": 118.196,
+            "median_ms": 119.634,
+            "max_ms": 120.387,
+            "trials_ms": [
+              118.196,
+              119.634,
+              120.387
+            ],
+            "digest": "093ecb9b0766e84b22dd2503f88ebca90f5a05a5d6efc24afa0f7f571453c67e",
+            "rows": 60
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2026-11-27T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 3.542,
+            "median_ms": 3.193,
+            "max_ms": 3.542,
+            "trials_ms": [
+              3.542,
+              3.193,
+              2.985
+            ],
+            "digest": "9c41c500962a64cccbc95ff1686e142d8ff283ec5dffa4db2faffb73ecd1321d",
+            "rows": 1425
+          },
+          "compact": {
+            "first_ms": 124.853,
+            "median_ms": 124.917,
+            "max_ms": 126.318,
+            "trials_ms": [
+              124.853,
+              126.318,
+              124.917
+            ],
+            "digest": "9c41c500962a64cccbc95ff1686e142d8ff283ec5dffa4db2faffb73ecd1321d",
+            "rows": 1425
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2026-11-27T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 2.445,
+            "median_ms": 2.31,
+            "max_ms": 2.445,
+            "trials_ms": [
+              2.445,
+              2.31,
+              2.158
+            ],
+            "digest": "1c8b217859cad9a642c848af50abd5de9e05c6f2a7d7acf3726fae16b8642b24",
+            "rows": 1425
+          },
+          "compact": {
+            "first_ms": 126.177,
+            "median_ms": 127.255,
+            "max_ms": 129.782,
+            "trials_ms": [
+              126.177,
+              129.782,
+              127.255
+            ],
+            "digest": "1c8b217859cad9a642c848af50abd5de9e05c6f2a7d7acf3726fae16b8642b24",
+            "rows": 1425
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2026-11-21T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 20.273,
+            "median_ms": 20.273,
+            "max_ms": 20.962,
+            "trials_ms": [
+              20.273,
+              20.962,
+              19.479
+            ],
+            "digest": "e053f00d250122c8613f839a700ec70714e6d46cd870532fab3a3ef6b540308e",
+            "rows": 9515
+          },
+          "compact": {
+            "first_ms": 160.686,
+            "median_ms": 161.153,
+            "max_ms": 162.538,
+            "trials_ms": [
+              160.686,
+              162.538,
+              161.153
+            ],
+            "digest": "e053f00d250122c8613f839a700ec70714e6d46cd870532fab3a3ef6b540308e",
+            "rows": 9515
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2026-11-21T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 15.054,
+            "median_ms": 15.136,
+            "max_ms": 15.339,
+            "trials_ms": [
+              15.054,
+              15.136,
+              15.339
+            ],
+            "digest": "6fd94cd361d80f900868ae4e46d5b55187557ec0bd0b6915d891d516547411ec",
+            "rows": 9515
+          },
+          "compact": {
+            "first_ms": 182.976,
+            "median_ms": 182.976,
+            "max_ms": 183.743,
+            "trials_ms": [
+              182.976,
+              183.743,
+              181.352
+            ],
+            "digest": "6fd94cd361d80f900868ae4e46d5b55187557ec0bd0b6915d891d516547411ec",
+            "rows": 9515
+          },
+          "equal": true
+        },
+        {
+          "query": "energy_counter_history",
+          "args": [
+            "shelly-plug-dehum",
+            "2026-10-28T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 57.011,
+            "median_ms": 58.812,
+            "max_ms": 61.163,
+            "trials_ms": [
+              57.011,
+              61.163,
+              58.812
+            ],
+            "digest": "414a6db517c627d2083a234d67c6a62a2e3d443b477005003c21db4e783ef547",
+            "rows": 43642
+          },
+          "compact": {
+            "first_ms": 390.832,
+            "median_ms": 390.832,
+            "max_ms": 391.781,
+            "trials_ms": [
+              390.832,
+              391.781,
+              387.043
+            ],
+            "digest": "414a6db517c627d2083a234d67c6a62a2e3d443b477005003c21db4e783ef547",
+            "rows": 43642
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_environment_observation",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w"
+          ],
+          "legacy": {
+            "first_ms": 58.567,
+            "median_ms": 49.187,
+            "max_ms": 58.567,
+            "trials_ms": [
+              58.567,
+              49.187,
+              48.654
+            ],
+            "digest": "5500996473ac4b602d6eab0c1a520dcaf274fef1b0ad984b02d9ce29b68714bf",
+            "rows": 1
+          },
+          "compact": {
+            "first_ms": 162.551,
+            "median_ms": 161.15,
+            "max_ms": 162.551,
+            "trials_ms": [
+              162.551,
+              161.15,
+              159.664
+            ],
+            "digest": "5500996473ac4b602d6eab0c1a520dcaf274fef1b0ad984b02d9ce29b68714bf",
+            "rows": 1
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2026-11-28T03:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.117,
+            "median_ms": 0.089,
+            "max_ms": 0.117,
+            "trials_ms": [
+              0.117,
+              0.089,
+              0.083
+            ],
+            "digest": "f3390edd4ade643fc9d78048b0f51e6efb108089b3eeb6b3ca539379debb3a1f",
+            "rows": 60
+          },
+          "compact": {
+            "first_ms": 116.097,
+            "median_ms": 119.662,
+            "max_ms": 120.829,
+            "trials_ms": [
+              116.097,
+              120.829,
+              119.662
+            ],
+            "digest": "f3390edd4ade643fc9d78048b0f51e6efb108089b3eeb6b3ca539379debb3a1f",
+            "rows": 60
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2026-11-28T03:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.097,
+            "median_ms": 0.072,
+            "max_ms": 0.097,
+            "trials_ms": [
+              0.097,
+              0.072,
+              0.071
+            ],
+            "digest": "f011be9adaa9f9eb00eecb0e1691b1ff126f17e57644ccac84f299892a572d70",
+            "rows": 60
+          },
+          "compact": {
+            "first_ms": 120.092,
+            "median_ms": 120.084,
+            "max_ms": 120.092,
+            "trials_ms": [
+              120.092,
+              118.473,
+              120.084
+            ],
+            "digest": "f011be9adaa9f9eb00eecb0e1691b1ff126f17e57644ccac84f299892a572d70",
+            "rows": 60
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2026-11-27T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 2.812,
+            "median_ms": 2.812,
+            "max_ms": 3.068,
+            "trials_ms": [
+              2.812,
+              3.068,
+              2.703
+            ],
+            "digest": "27b029f5f7d0edbc15672557ec58da746e6c3bd5c7d35e22c6c6f1a6e9881d6f",
+            "rows": 1425
+          },
+          "compact": {
+            "first_ms": 124.093,
+            "median_ms": 124.404,
+            "max_ms": 125.906,
+            "trials_ms": [
+              124.093,
+              125.906,
+              124.404
+            ],
+            "digest": "27b029f5f7d0edbc15672557ec58da746e6c3bd5c7d35e22c6c6f1a6e9881d6f",
+            "rows": 1425
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2026-11-27T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 2.275,
+            "median_ms": 2.275,
+            "max_ms": 2.313,
+            "trials_ms": [
+              2.275,
+              2.313,
+              2.063
+            ],
+            "digest": "3f780f4f1be6d9df13da4837264d5238aab23ac2336e3afdd20952c7130aef07",
+            "rows": 1425
+          },
+          "compact": {
+            "first_ms": 127.186,
+            "median_ms": 127.186,
+            "max_ms": 128.785,
+            "trials_ms": [
+              127.186,
+              128.785,
+              125.841
+            ],
+            "digest": "3f780f4f1be6d9df13da4837264d5238aab23ac2336e3afdd20952c7130aef07",
+            "rows": 1425
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2026-11-21T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 18.353,
+            "median_ms": 18.502,
+            "max_ms": 19.023,
+            "trials_ms": [
+              18.353,
+              19.023,
+              18.502
+            ],
+            "digest": "1ce1230a8178031da3983c15c49eb64c03ed6d454029125b41c3707f56a8632f",
+            "rows": 9515
+          },
+          "compact": {
+            "first_ms": 158.078,
+            "median_ms": 158.603,
+            "max_ms": 159.155,
+            "trials_ms": [
+              158.078,
+              159.155,
+              158.603
+            ],
+            "digest": "1ce1230a8178031da3983c15c49eb64c03ed6d454029125b41c3707f56a8632f",
+            "rows": 9515
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2026-11-21T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 14.676,
+            "median_ms": 15.059,
+            "max_ms": 15.671,
+            "trials_ms": [
+              14.676,
+              15.059,
+              15.671
+            ],
+            "digest": "2c517a4afa36cfa7940c2cdb404a7de2b98bf423d7a885a6d3253d6508061230",
+            "rows": 9515
+          },
+          "compact": {
+            "first_ms": 180.521,
+            "median_ms": 182.706,
+            "max_ms": 184.866,
+            "trials_ms": [
+              180.521,
+              184.866,
+              182.706
+            ],
+            "digest": "2c517a4afa36cfa7940c2cdb404a7de2b98bf423d7a885a6d3253d6508061230",
+            "rows": 9515
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_environment_observation",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c"
+          ],
+          "legacy": {
+            "first_ms": 12.305,
+            "median_ms": 12.246,
+            "max_ms": 12.305,
+            "trials_ms": [
+              12.305,
+              12.246,
+              11.9
+            ],
+            "digest": "5792adf09993d5767fbfed96936581847709576dc6186cef4c462536ba5e2ce5",
+            "rows": 1
+          },
+          "compact": {
+            "first_ms": 30.059,
+            "median_ms": 29.836,
+            "max_ms": 30.059,
+            "trials_ms": [
+              30.059,
+              29.681,
+              29.836
+            ],
+            "digest": "5792adf09993d5767fbfed96936581847709576dc6186cef4c462536ba5e2ce5",
+            "rows": 1
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2026-11-28T03:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.045,
+            "median_ms": 0.028,
+            "max_ms": 0.045,
+            "trials_ms": [
+              0.045,
+              0.028,
+              0.025
+            ],
+            "digest": "1a2f334831add641728e4fce63909e6a3e8554e6b5f2814a4815b472278207b7",
+            "rows": 10
+          },
+          "compact": {
+            "first_ms": 18.357,
+            "median_ms": 18.424,
+            "max_ms": 18.578,
+            "trials_ms": [
+              18.357,
+              18.424,
+              18.578
+            ],
+            "digest": "1a2f334831add641728e4fce63909e6a3e8554e6b5f2814a4815b472278207b7",
+            "rows": 10
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2026-11-28T03:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.032,
+            "median_ms": 0.023,
+            "max_ms": 0.032,
+            "trials_ms": [
+              0.032,
+              0.023,
+              0.02
+            ],
+            "digest": "f667a64fd7ee3a48fe0d2709ed214006fd7105cafd689f6a6e8b476c27e69e01",
+            "rows": 10
+          },
+          "compact": {
+            "first_ms": 17.954,
+            "median_ms": 18.239,
+            "max_ms": 18.726,
+            "trials_ms": [
+              17.954,
+              18.726,
+              18.239
+            ],
+            "digest": "f667a64fd7ee3a48fe0d2709ed214006fd7105cafd689f6a6e8b476c27e69e01",
+            "rows": 10
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2026-11-27T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.394,
+            "median_ms": 0.36,
+            "max_ms": 0.394,
+            "trials_ms": [
+              0.394,
+              0.36,
+              0.328
+            ],
+            "digest": "8c8e07293c57a4331858b3fd12fcfe2fe352137b2597c1ef0c9790d6b71a48a9",
+            "rows": 240
+          },
+          "compact": {
+            "first_ms": 19.169,
+            "median_ms": 19.169,
+            "max_ms": 19.312,
+            "trials_ms": [
+              19.169,
+              19.162,
+              19.312
+            ],
+            "digest": "8c8e07293c57a4331858b3fd12fcfe2fe352137b2597c1ef0c9790d6b71a48a9",
+            "rows": 240
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2026-11-27T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.293,
+            "median_ms": 0.261,
+            "max_ms": 0.293,
+            "trials_ms": [
+              0.293,
+              0.261,
+              0.247
+            ],
+            "digest": "84d1fc39cac09aa0c548c1218fcd5d47282fcf81c011608ea79f151b3d17afb9",
+            "rows": 240
+          },
+          "compact": {
+            "first_ms": 19.86,
+            "median_ms": 19.86,
+            "max_ms": 20.07,
+            "trials_ms": [
+              19.86,
+              20.07,
+              19.82
+            ],
+            "digest": "84d1fc39cac09aa0c548c1218fcd5d47282fcf81c011608ea79f151b3d17afb9",
+            "rows": 240
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2026-11-21T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 4.07,
+            "median_ms": 4.07,
+            "max_ms": 4.166,
+            "trials_ms": [
+              4.07,
+              4.166,
+              4.013
+            ],
+            "digest": "f95eb3804dd0bc770741071ed462141fe8de24aaaa9331408a185e44321e7d82",
+            "rows": 1607
+          },
+          "compact": {
+            "first_ms": 26.506,
+            "median_ms": 27.134,
+            "max_ms": 27.778,
+            "trials_ms": [
+              26.506,
+              27.134,
+              27.778
+            ],
+            "digest": "f95eb3804dd0bc770741071ed462141fe8de24aaaa9331408a185e44321e7d82",
+            "rows": 1607
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2026-11-21T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 3.589,
+            "median_ms": 3.589,
+            "max_ms": 3.663,
+            "trials_ms": [
+              3.589,
+              3.663,
+              3.557
+            ],
+            "digest": "3c079000b9a320c1b689130de4a9e8cea9d81459cfb4b7c4118abe223f11d171",
+            "rows": 1607
+          },
+          "compact": {
+            "first_ms": 30.335,
+            "median_ms": 30.479,
+            "max_ms": 30.727,
+            "trials_ms": [
+              30.335,
+              30.727,
+              30.479
+            ],
+            "digest": "3c079000b9a320c1b689130de4a9e8cea9d81459cfb4b7c4118abe223f11d171",
+            "rows": 1607
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_environment_observation",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct"
+          ],
+          "legacy": {
+            "first_ms": 12.533,
+            "median_ms": 12.075,
+            "max_ms": 12.533,
+            "trials_ms": [
+              12.533,
+              12.002,
+              12.075
+            ],
+            "digest": "ada4a72054b2a1896b32e5374125452a8fb9036aad96f45baebbb92b193d47a8",
+            "rows": 1
+          },
+          "compact": {
+            "first_ms": 30.577,
+            "median_ms": 30.506,
+            "max_ms": 30.577,
+            "trials_ms": [
+              30.577,
+              30.506,
+              30.064
+            ],
+            "digest": "ada4a72054b2a1896b32e5374125452a8fb9036aad96f45baebbb92b193d47a8",
+            "rows": 1
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2026-11-28T03:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.047,
+            "median_ms": 0.028,
+            "max_ms": 0.047,
+            "trials_ms": [
+              0.047,
+              0.028,
+              0.025
+            ],
+            "digest": "65a7d1b72cbbeb6e097128d0e5a2665cabf7f0298739bb2481a961ffd5211ee5",
+            "rows": 10
+          },
+          "compact": {
+            "first_ms": 18.271,
+            "median_ms": 18.271,
+            "max_ms": 18.569,
+            "trials_ms": [
+              18.271,
+              18.264,
+              18.569
+            ],
+            "digest": "65a7d1b72cbbeb6e097128d0e5a2665cabf7f0298739bb2481a961ffd5211ee5",
+            "rows": 10
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2026-11-28T03:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.029,
+            "median_ms": 0.029,
+            "max_ms": 0.043,
+            "trials_ms": [
+              0.029,
+              0.024,
+              0.043
+            ],
+            "digest": "7066d5c0e9bde14ab274cb2f57d348f36e72610d8228b0cf6a7f59afc2baaabc",
+            "rows": 10
+          },
+          "compact": {
+            "first_ms": 18.629,
+            "median_ms": 18.311,
+            "max_ms": 18.629,
+            "trials_ms": [
+              18.629,
+              18.211,
+              18.311
+            ],
+            "digest": "7066d5c0e9bde14ab274cb2f57d348f36e72610d8228b0cf6a7f59afc2baaabc",
+            "rows": 10
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2026-11-27T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.398,
+            "median_ms": 0.394,
+            "max_ms": 0.398,
+            "trials_ms": [
+              0.398,
+              0.394,
+              0.333
+            ],
+            "digest": "7c6210027f224bb81920a502d1e1320323434d851f17541b6e75e38bf22469a4",
+            "rows": 240
+          },
+          "compact": {
+            "first_ms": 19.259,
+            "median_ms": 19.41,
+            "max_ms": 19.513,
+            "trials_ms": [
+              19.259,
+              19.513,
+              19.41
+            ],
+            "digest": "7c6210027f224bb81920a502d1e1320323434d851f17541b6e75e38bf22469a4",
+            "rows": 240
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2026-11-27T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.29,
+            "median_ms": 0.286,
+            "max_ms": 0.29,
+            "trials_ms": [
+              0.29,
+              0.286,
+              0.259
+            ],
+            "digest": "7ba7ca74a22c12dcad7b39865653c2076cb439d3a918ef52bc8cd880aa087992",
+            "rows": 240
+          },
+          "compact": {
+            "first_ms": 19.794,
+            "median_ms": 19.95,
+            "max_ms": 20.513,
+            "trials_ms": [
+              19.794,
+              19.95,
+              20.513
+            ],
+            "digest": "7ba7ca74a22c12dcad7b39865653c2076cb439d3a918ef52bc8cd880aa087992",
+            "rows": 240
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2026-11-21T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 4.04,
+            "median_ms": 4.04,
+            "max_ms": 4.272,
+            "trials_ms": [
+              4.04,
+              4.272,
+              4.035
+            ],
+            "digest": "083760b37cec57498a8339c98e703590f1d90d8f93edb2ea0e85868d21c56b6a",
+            "rows": 1607
+          },
+          "compact": {
+            "first_ms": 26.857,
+            "median_ms": 26.949,
+            "max_ms": 27.185,
+            "trials_ms": [
+              26.857,
+              26.949,
+              27.185
+            ],
+            "digest": "083760b37cec57498a8339c98e703590f1d90d8f93edb2ea0e85868d21c56b6a",
+            "rows": 1607
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2026-11-21T04:27:13+00:00",
+            "2026-11-28T04:27:13+00:00"
+          ],
+          "legacy": {
+            "first_ms": 3.477,
+            "median_ms": 3.477,
+            "max_ms": 3.627,
+            "trials_ms": [
+              3.477,
+              3.627,
+              3.435
+            ],
+            "digest": "dcc9f052027ebdf7f3332012b31fbedb0cdca2cec0db24c37ae312c9741f1069",
+            "rows": 1607
+          },
+          "compact": {
+            "first_ms": 30.55,
+            "median_ms": 30.366,
+            "max_ms": 30.55,
+            "trials_ms": [
+              30.55,
+              30.366,
+              29.979
+            ],
+            "digest": "dcc9f052027ebdf7f3332012b31fbedb0cdca2cec0db24c37ae312c9741f1069",
+            "rows": 1607
+          },
+          "equal": true
+        }
+      ],
+      "insert": {
+        "legacy": {
+          "rows": 1000,
+          "seconds_excluding_commit": 0.002685495186597109,
+          "rows_per_second": 372370.8033404213
+        },
+        "compact": {
+          "rows": 1000,
+          "seconds_excluding_commit": 0.020533194998279214,
+          "rows_per_second": 48701.62680887242
+        }
+      }
+    },
+    {
+      "measurements": 1980000,
+      "synthetic_rows": 1338984,
+      "growth_seconds_both": 24.312767223920673,
+      "end": "2027-02-10T10:35:59+00:00",
+      "storage": {
+        "legacy": {
+          "file_bytes": 408158208,
+          "page_size": 4096,
+          "pages": 99648,
+          "free_pages": 0,
+          "index_bytes": 143892480
+        },
+        "compact": {
+          "file_bytes": 96100352,
+          "page_size": 4096,
+          "pages": 23462,
+          "free_pages": 0,
+          "index_bytes": 36438016
+        }
+      },
+      "queries": [
+        {
+          "query": "latest_by_stream",
+          "args": [],
+          "legacy": {
+            "first_ms": 302.181,
+            "median_ms": 307.927,
+            "max_ms": 307.982,
+            "trials_ms": [
+              302.181,
+              307.982,
+              307.927
+            ],
+            "digest": "507b0dc6bce9fddcab04a6ef2ccc0b764b409b43f0498e29bd973b57a9f7129e",
+            "rows": 19
+          },
+          "compact": {
+            "first_ms": 2049.429,
+            "median_ms": 2177.362,
+            "max_ms": 2281.532,
+            "trials_ms": [
+              2049.429,
+              2281.532,
+              2177.362
+            ],
+            "digest": "507b0dc6bce9fddcab04a6ef2ccc0b764b409b43f0498e29bd973b57a9f7129e",
+            "rows": 19
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_reception_by_device",
+          "args": [],
+          "legacy": {
+            "first_ms": 2016.473,
+            "median_ms": 1961.235,
+            "max_ms": 2016.473,
+            "trials_ms": [
+              2016.473,
+              1818.741,
+              1961.235
+            ],
+            "digest": "60221981254bff2310426f373ff1118130e399f6c46ea79d9aeff9c49d16c938",
+            "rows": 7
+          },
+          "compact": {
+            "first_ms": 6365.502,
+            "median_ms": 6644.319,
+            "max_ms": 7114.403,
+            "trials_ms": [
+              6365.502,
+              6644.319,
+              7114.403
+            ],
+            "digest": "60221981254bff2310426f373ff1118130e399f6c46ea79d9aeff9c49d16c938",
+            "rows": 7
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_environment_observation",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter"
+          ],
+          "legacy": {
+            "first_ms": 159.294,
+            "median_ms": 154.702,
+            "max_ms": 159.294,
+            "trials_ms": [
+              159.294,
+              144.826,
+              154.702
+            ],
+            "digest": "17f5424a65249ffc4af74c61da49c14d311f3c581f2a57c0c2500f79f846d505",
+            "rows": 1
+          },
+          "compact": {
+            "first_ms": 554.417,
+            "median_ms": 554.417,
+            "max_ms": 574.715,
+            "trials_ms": [
+              554.417,
+              553.576,
+              574.715
+            ],
+            "digest": "17f5424a65249ffc4af74c61da49c14d311f3c581f2a57c0c2500f79f846d505",
+            "rows": 1
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2027-02-10T09:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.125,
+            "median_ms": 0.109,
+            "max_ms": 0.125,
+            "trials_ms": [
+              0.125,
+              0.109,
+              0.088
+            ],
+            "digest": "fa27cec670d8e6009d0567b25c3ea9725654d7ffba0d5a6728acb8168136e00f",
+            "rows": 59
+          },
+          "compact": {
+            "first_ms": 415.966,
+            "median_ms": 415.966,
+            "max_ms": 432.086,
+            "trials_ms": [
+              415.966,
+              432.086,
+              393.325
+            ],
+            "digest": "fa27cec670d8e6009d0567b25c3ea9725654d7ffba0d5a6728acb8168136e00f",
+            "rows": 59
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2027-02-10T09:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.089,
+            "median_ms": 0.089,
+            "max_ms": 0.093,
+            "trials_ms": [
+              0.089,
+              0.093,
+              0.065
+            ],
+            "digest": "5e362bf96cee2516c41f1bfb3857f666171377dc8b0bdbc7ed00800b7cba4116",
+            "rows": 59
+          },
+          "compact": {
+            "first_ms": 410.962,
+            "median_ms": 409.502,
+            "max_ms": 410.962,
+            "trials_ms": [
+              410.962,
+              409.502,
+              392.967
+            ],
+            "digest": "5e362bf96cee2516c41f1bfb3857f666171377dc8b0bdbc7ed00800b7cba4116",
+            "rows": 59
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2027-02-09T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 5.101,
+            "median_ms": 5.101,
+            "max_ms": 5.683,
+            "trials_ms": [
+              5.101,
+              5.683,
+              4.88
+            ],
+            "digest": "88f8b69f32fec708fde089a67adbcdd9a67b0e2c90a726aad702f63a7647daec",
+            "rows": 1428
+          },
+          "compact": {
+            "first_ms": 389.345,
+            "median_ms": 389.345,
+            "max_ms": 415.656,
+            "trials_ms": [
+              389.345,
+              415.656,
+              385.595
+            ],
+            "digest": "88f8b69f32fec708fde089a67adbcdd9a67b0e2c90a726aad702f63a7647daec",
+            "rows": 1428
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2027-02-09T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 2.096,
+            "median_ms": 2.096,
+            "max_ms": 2.186,
+            "trials_ms": [
+              2.096,
+              2.186,
+              2.033
+            ],
+            "digest": "4e2f14f808c76ffdee3d0779df1cb7dc8f1a934c0a9e3b35c6516e22a41d63c2",
+            "rows": 1428
+          },
+          "compact": {
+            "first_ms": 414.837,
+            "median_ms": 414.837,
+            "max_ms": 421.864,
+            "trials_ms": [
+              414.837,
+              421.864,
+              385.165
+            ],
+            "digest": "4e2f14f808c76ffdee3d0779df1cb7dc8f1a934c0a9e3b35c6516e22a41d63c2",
+            "rows": 1428
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2027-02-03T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 20.973,
+            "median_ms": 20.973,
+            "max_ms": 29.086,
+            "trials_ms": [
+              20.973,
+              29.086,
+              16.76
+            ],
+            "digest": "fa08edb1fedd0f9a05d5bab7a0d54aff104b21139d7ed2d0e8090086f7b62a8a",
+            "rows": 8425
+          },
+          "compact": {
+            "first_ms": 424.846,
+            "median_ms": 424.846,
+            "max_ms": 433.274,
+            "trials_ms": [
+              424.846,
+              433.274,
+              413.752
+            ],
+            "digest": "fa08edb1fedd0f9a05d5bab7a0d54aff104b21139d7ed2d0e8090086f7b62a8a",
+            "rows": 8425
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "energy_wh_counter",
+            "2027-02-03T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 12.202,
+            "median_ms": 12.202,
+            "max_ms": 12.234,
+            "trials_ms": [
+              12.202,
+              12.234,
+              12.055
+            ],
+            "digest": "8c23ec0b97e3aa56cbb01da7f927102cbf9d3878a3b373982c4f529a73ef5572",
+            "rows": 8425
+          },
+          "compact": {
+            "first_ms": 402.288,
+            "median_ms": 402.288,
+            "max_ms": 434.842,
+            "trials_ms": [
+              402.288,
+              434.842,
+              399.812
+            ],
+            "digest": "8c23ec0b97e3aa56cbb01da7f927102cbf9d3878a3b373982c4f529a73ef5572",
+            "rows": 8425
+          },
+          "equal": true
+        },
+        {
+          "query": "energy_counter_history",
+          "args": [
+            "shelly-plug-dehum",
+            "2027-01-10T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 50.425,
+            "median_ms": 52.615,
+            "max_ms": 55.766,
+            "trials_ms": [
+              50.425,
+              55.766,
+              52.615
+            ],
+            "digest": "77e71e5116ca9e36ec0e0335dca905a46307dc0dd2613250d59fdbda8de9805b",
+            "rows": 42104
+          },
+          "compact": {
+            "first_ms": 633.636,
+            "median_ms": 678.014,
+            "max_ms": 679.71,
+            "trials_ms": [
+              633.636,
+              679.71,
+              678.014
+            ],
+            "digest": "77e71e5116ca9e36ec0e0335dca905a46307dc0dd2613250d59fdbda8de9805b",
+            "rows": 42104
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_environment_observation",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w"
+          ],
+          "legacy": {
+            "first_ms": 160.579,
+            "median_ms": 162.372,
+            "max_ms": 164.224,
+            "trials_ms": [
+              160.579,
+              162.372,
+              164.224
+            ],
+            "digest": "6ca22c1763d8b0732f381ea2e6fd166ca0214fc07c13d2360f5f5f4f5663b6fa",
+            "rows": 1
+          },
+          "compact": {
+            "first_ms": 570.356,
+            "median_ms": 529.328,
+            "max_ms": 570.356,
+            "trials_ms": [
+              570.356,
+              529.328,
+              500.119
+            ],
+            "digest": "6ca22c1763d8b0732f381ea2e6fd166ca0214fc07c13d2360f5f5f4f5663b6fa",
+            "rows": 1
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2027-02-10T09:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.102,
+            "median_ms": 0.076,
+            "max_ms": 0.102,
+            "trials_ms": [
+              0.102,
+              0.076,
+              0.071
+            ],
+            "digest": "5d5516689287e408703c869f15ea1533de771e6452076c9bd794161743b3b908",
+            "rows": 60
+          },
+          "compact": {
+            "first_ms": 347.229,
+            "median_ms": 356.527,
+            "max_ms": 361.152,
+            "trials_ms": [
+              347.229,
+              361.152,
+              356.527
+            ],
+            "digest": "5d5516689287e408703c869f15ea1533de771e6452076c9bd794161743b3b908",
+            "rows": 60
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2027-02-10T09:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.083,
+            "median_ms": 0.077,
+            "max_ms": 0.083,
+            "trials_ms": [
+              0.083,
+              0.062,
+              0.077
+            ],
+            "digest": "4c00ec5762cb3129767f1ba7f121c7c6a205958b97aa931e2238230f4650324d",
+            "rows": 60
+          },
+          "compact": {
+            "first_ms": 495.34,
+            "median_ms": 480.295,
+            "max_ms": 495.34,
+            "trials_ms": [
+              495.34,
+              480.295,
+              463.925
+            ],
+            "digest": "4c00ec5762cb3129767f1ba7f121c7c6a205958b97aa931e2238230f4650324d",
+            "rows": 60
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2027-02-09T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 2.927,
+            "median_ms": 2.927,
+            "max_ms": 2.977,
+            "trials_ms": [
+              2.927,
+              2.977,
+              2.742
+            ],
+            "digest": "715826208ea06b0a75e87846492aa8731a5bdc444fec14c0025eabe6a9338ff1",
+            "rows": 1429
+          },
+          "compact": {
+            "first_ms": 420.698,
+            "median_ms": 408.077,
+            "max_ms": 420.698,
+            "trials_ms": [
+              420.698,
+              392.876,
+              408.077
+            ],
+            "digest": "715826208ea06b0a75e87846492aa8731a5bdc444fec14c0025eabe6a9338ff1",
+            "rows": 1429
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2027-02-09T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 2.386,
+            "median_ms": 2.386,
+            "max_ms": 2.682,
+            "trials_ms": [
+              2.386,
+              2.682,
+              2.379
+            ],
+            "digest": "93ee4a312d35aed6f85a2c860f2f1763c245a98dd1a8a6edf8d651af07272783",
+            "rows": 1429
+          },
+          "compact": {
+            "first_ms": 409.02,
+            "median_ms": 409.02,
+            "max_ms": 418.971,
+            "trials_ms": [
+              409.02,
+              418.971,
+              403.262
+            ],
+            "digest": "93ee4a312d35aed6f85a2c860f2f1763c245a98dd1a8a6edf8d651af07272783",
+            "rows": 1429
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2027-02-03T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 16.303,
+            "median_ms": 16.303,
+            "max_ms": 16.759,
+            "trials_ms": [
+              16.303,
+              16.759,
+              16.297
+            ],
+            "digest": "81a0f757e40b55ad53f128cbb8731290181d5e7c6c6c17e32c334830caa650df",
+            "rows": 8426
+          },
+          "compact": {
+            "first_ms": 434.745,
+            "median_ms": 457.427,
+            "max_ms": 501.472,
+            "trials_ms": [
+              434.745,
+              457.427,
+              501.472
+            ],
+            "digest": "81a0f757e40b55ad53f128cbb8731290181d5e7c6c6c17e32c334830caa650df",
+            "rows": 8426
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shelly-plug-dehum",
+            "power_w",
+            "2027-02-03T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 15.16,
+            "median_ms": 15.081,
+            "max_ms": 15.16,
+            "trials_ms": [
+              15.16,
+              15.081,
+              13.29
+            ],
+            "digest": "8a9b2d706a07e0c78f74713d3d27e67461494ad26a9e3677302a58f68692fa81",
+            "rows": 8426
+          },
+          "compact": {
+            "first_ms": 458.022,
+            "median_ms": 463.259,
+            "max_ms": 464.438,
+            "trials_ms": [
+              458.022,
+              463.259,
+              464.438
+            ],
+            "digest": "8a9b2d706a07e0c78f74713d3d27e67461494ad26a9e3677302a58f68692fa81",
+            "rows": 8426
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_environment_observation",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c"
+          ],
+          "legacy": {
+            "first_ms": 37.284,
+            "median_ms": 37.284,
+            "max_ms": 38.462,
+            "trials_ms": [
+              37.284,
+              38.462,
+              36.808
+            ],
+            "digest": "4721983f8d0282a9a7e7de465c97fca82a82fe69499b0576c70eb3059a0de159",
+            "rows": 1
+          },
+          "compact": {
+            "first_ms": 94.288,
+            "median_ms": 93.976,
+            "max_ms": 94.288,
+            "trials_ms": [
+              94.288,
+              93.976,
+              92.465
+            ],
+            "digest": "4721983f8d0282a9a7e7de465c97fca82a82fe69499b0576c70eb3059a0de159",
+            "rows": 1
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2027-02-10T09:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.049,
+            "median_ms": 0.03,
+            "max_ms": 0.049,
+            "trials_ms": [
+              0.049,
+              0.03,
+              0.026
+            ],
+            "digest": "1938e594f959b27bf2fe519983e902f6a3f30cd2d72d9a873b0ebed2c63bfef4",
+            "rows": 10
+          },
+          "compact": {
+            "first_ms": 63.38,
+            "median_ms": 63.38,
+            "max_ms": 79.696,
+            "trials_ms": [
+              63.38,
+              79.696,
+              61.304
+            ],
+            "digest": "1938e594f959b27bf2fe519983e902f6a3f30cd2d72d9a873b0ebed2c63bfef4",
+            "rows": 10
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2027-02-10T09:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.041,
+            "median_ms": 0.022,
+            "max_ms": 0.041,
+            "trials_ms": [
+              0.041,
+              0.022,
+              0.02
+            ],
+            "digest": "361761c3b6e0ac445b0931ab4806ec6743ca5ec0dd04c1a899be2fb24792e275",
+            "rows": 10
+          },
+          "compact": {
+            "first_ms": 60.233,
+            "median_ms": 60.476,
+            "max_ms": 60.819,
+            "trials_ms": [
+              60.233,
+              60.819,
+              60.476
+            ],
+            "digest": "361761c3b6e0ac445b0931ab4806ec6743ca5ec0dd04c1a899be2fb24792e275",
+            "rows": 10
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2027-02-09T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.148,
+            "median_ms": 0.124,
+            "max_ms": 0.148,
+            "trials_ms": [
+              0.148,
+              0.124,
+              0.113
+            ],
+            "digest": "d25898b90aa227f83a28bf909f83410bfe78172e36e28c5eb7eeb1405c112eb9",
+            "rows": 76
+          },
+          "compact": {
+            "first_ms": 61.465,
+            "median_ms": 61.996,
+            "max_ms": 84.024,
+            "trials_ms": [
+              61.465,
+              61.996,
+              84.024
+            ],
+            "digest": "d25898b90aa227f83a28bf909f83410bfe78172e36e28c5eb7eeb1405c112eb9",
+            "rows": 76
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2027-02-09T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.217,
+            "median_ms": 0.193,
+            "max_ms": 0.217,
+            "trials_ms": [
+              0.217,
+              0.193,
+              0.183
+            ],
+            "digest": "037a9e77c98ae2f4043c662c4bd41255f1d7710109db777d611b444409c9e929",
+            "rows": 76
+          },
+          "compact": {
+            "first_ms": 63.572,
+            "median_ms": 62.103,
+            "max_ms": 63.572,
+            "trials_ms": [
+              63.572,
+              62.103,
+              60.611
+            ],
+            "digest": "037a9e77c98ae2f4043c662c4bd41255f1d7710109db777d611b444409c9e929",
+            "rows": 76
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2027-02-03T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 2.538,
+            "median_ms": 3.031,
+            "max_ms": 3.651,
+            "trials_ms": [
+              2.538,
+              3.031,
+              3.651
+            ],
+            "digest": "79ea88ceab4b4a899e134cb4095ef3e8c5eee04491b4431f18a97eb7e6d42d08",
+            "rows": 732
+          },
+          "compact": {
+            "first_ms": 69.892,
+            "median_ms": 66.054,
+            "max_ms": 69.892,
+            "trials_ms": [
+              69.892,
+              66.054,
+              64.805
+            ],
+            "digest": "79ea88ceab4b4a899e134cb4095ef3e8c5eee04491b4431f18a97eb7e6d42d08",
+            "rows": 732
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "temperature_c",
+            "2027-02-03T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 1.894,
+            "median_ms": 1.794,
+            "max_ms": 1.894,
+            "trials_ms": [
+              1.894,
+              1.794,
+              1.684
+            ],
+            "digest": "ffbfe361acbea07b17ba94af0dc6be4dae086ca366da09b6518dad1533d25311",
+            "rows": 732
+          },
+          "compact": {
+            "first_ms": 73.218,
+            "median_ms": 90.681,
+            "max_ms": 128.503,
+            "trials_ms": [
+              73.218,
+              90.681,
+              128.503
+            ],
+            "digest": "ffbfe361acbea07b17ba94af0dc6be4dae086ca366da09b6518dad1533d25311",
+            "rows": 732
+          },
+          "equal": true
+        },
+        {
+          "query": "latest_environment_observation",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct"
+          ],
+          "legacy": {
+            "first_ms": 39.856,
+            "median_ms": 39.586,
+            "max_ms": 39.856,
+            "trials_ms": [
+              39.856,
+              39.38,
+              39.586
+            ],
+            "digest": "0cf4624544e09ab9327ff4f454a84822b7f025b76976bb78cc608f296859b821",
+            "rows": 1
+          },
+          "compact": {
+            "first_ms": 91.368,
+            "median_ms": 100.543,
+            "max_ms": 113.687,
+            "trials_ms": [
+              91.368,
+              113.687,
+              100.543
+            ],
+            "digest": "0cf4624544e09ab9327ff4f454a84822b7f025b76976bb78cc608f296859b821",
+            "rows": 1
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2027-02-10T09:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.052,
+            "median_ms": 0.03,
+            "max_ms": 0.052,
+            "trials_ms": [
+              0.052,
+              0.03,
+              0.027
+            ],
+            "digest": "2b270b4eca31617df9954be268e555a00d6026a89ba21b753b032a35c56b9c4f",
+            "rows": 10
+          },
+          "compact": {
+            "first_ms": 61.936,
+            "median_ms": 62.094,
+            "max_ms": 71.886,
+            "trials_ms": [
+              61.936,
+              71.886,
+              62.094
+            ],
+            "digest": "2b270b4eca31617df9954be268e555a00d6026a89ba21b753b032a35c56b9c4f",
+            "rows": 10
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2027-02-10T09:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.04,
+            "median_ms": 0.022,
+            "max_ms": 0.04,
+            "trials_ms": [
+              0.04,
+              0.022,
+              0.02
+            ],
+            "digest": "2f509c3886457b7c1285f38a43e7bf22388c1dfceb828e059d1d433ff8c41453",
+            "rows": 10
+          },
+          "compact": {
+            "first_ms": 60.368,
+            "median_ms": 60.368,
+            "max_ms": 82.497,
+            "trials_ms": [
+              60.368,
+              59.942,
+              82.497
+            ],
+            "digest": "2f509c3886457b7c1285f38a43e7bf22388c1dfceb828e059d1d433ff8c41453",
+            "rows": 10
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2027-02-09T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.16,
+            "median_ms": 0.16,
+            "max_ms": 0.163,
+            "trials_ms": [
+              0.16,
+              0.163,
+              0.12
+            ],
+            "digest": "caea206ba3aa14793a708b6c8e8205a5dad04de0db6facb9bdcfb0a04a9d7a26",
+            "rows": 76
+          },
+          "compact": {
+            "first_ms": 61.812,
+            "median_ms": 60.242,
+            "max_ms": 61.812,
+            "trials_ms": [
+              61.812,
+              59.887,
+              60.242
+            ],
+            "digest": "caea206ba3aa14793a708b6c8e8205a5dad04de0db6facb9bdcfb0a04a9d7a26",
+            "rows": 76
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2027-02-09T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 0.135,
+            "median_ms": 0.106,
+            "max_ms": 0.135,
+            "trials_ms": [
+              0.135,
+              0.106,
+              0.09
+            ],
+            "digest": "924df53e5f8b0bc7e43ef052c8b50a7c9ac531ef973d82e37bdd449abd6a70ab",
+            "rows": 76
+          },
+          "compact": {
+            "first_ms": 61.522,
+            "median_ms": 61.522,
+            "max_ms": 62.985,
+            "trials_ms": [
+              61.522,
+              60.478,
+              62.985
+            ],
+            "digest": "924df53e5f8b0bc7e43ef052c8b50a7c9ac531ef973d82e37bdd449abd6a70ab",
+            "rows": 76
+          },
+          "equal": true
+        },
+        {
+          "query": "history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2027-02-03T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 2.174,
+            "median_ms": 1.94,
+            "max_ms": 2.174,
+            "trials_ms": [
+              2.174,
+              1.922,
+              1.94
+            ],
+            "digest": "73a89e14c851b8a99c1f638259bb68a73b74faa05c7c66f7e029f5250cbea57e",
+            "rows": 732
+          },
+          "compact": {
+            "first_ms": 84.471,
+            "median_ms": 65.517,
+            "max_ms": 84.471,
+            "trials_ms": [
+              84.471,
+              65.517,
+              64.721
+            ],
+            "digest": "73a89e14c851b8a99c1f638259bb68a73b74faa05c7c66f7e029f5250cbea57e",
+            "rows": 732
+          },
+          "equal": true
+        },
+        {
+          "query": "environment_history",
+          "args": [
+            "shellyhtg3-9070695946cc",
+            "relative_humidity_pct",
+            "2027-02-03T10:35:59+00:00",
+            "2027-02-10T10:35:59+00:00"
+          ],
+          "legacy": {
+            "first_ms": 1.864,
+            "median_ms": 1.678,
+            "max_ms": 1.864,
+            "trials_ms": [
+              1.864,
+              1.678,
+              1.568
+            ],
+            "digest": "344ca4a2b9e43274dc03a6b2f8ae7d4b5d44ac0d5d994e37f722db2a048a4982",
+            "rows": 732
+          },
+          "compact": {
+            "first_ms": 70.673,
+            "median_ms": 70.673,
+            "max_ms": 74.457,
+            "trials_ms": [
+              70.673,
+              74.457,
+              66.842
+            ],
+            "digest": "344ca4a2b9e43274dc03a6b2f8ae7d4b5d44ac0d5d994e37f722db2a048a4982",
+            "rows": 732
+          },
+          "equal": true
+        }
+      ],
+      "insert": {
+        "legacy": {
+          "rows": 1000,
+          "seconds_excluding_commit": 0.002661644946783781,
+          "rows_per_second": 375707.51170563063
+        },
+        "compact": {
+          "rows": 1000,
+          "seconds_excluding_commit": 0.01940924907103181,
+          "rows_per_second": 51521.82839945592
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Synthetic repeated snapshot with shifted timestamps; counter resets at replay boundaries",
+    "Repository reads only; first trial is not a cold OS cache",
+    "Insert timings exclude commit; no concurrent load",
+    "Operational tables are not grown"
+  ]
+}

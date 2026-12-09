@@ -1,0 +1,435 @@
+{
+  "status": "passed",
+  "evaluation_time": "2026-11-27T10:40:51+00:00",
+  "measurements": 624622,
+  "checks": [
+    {
+      "check": "latest_by_stream()",
+      "equal": true
+    },
+    {
+      "check": "latest_reception_by_device()",
+      "equal": true
+    },
+    {
+      "check": "history('frigidaire-dehum-lv', 'internal_humidity_pct', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('frigidaire-dehum-lv', 'internal_humidity_pct')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('frigidaire-dehum-lv', 'internal_humidity_pct', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('frigidaire-dehum-lv', 'internal_temperature_c', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('frigidaire-dehum-lv', 'internal_temperature_c')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('frigidaire-dehum-lv', 'internal_temperature_c', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('frigidaire-dehum-lv', 'target_humidity_pct', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('frigidaire-dehum-lv', 'target_humidity_pct')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('frigidaire-dehum-lv', 'target_humidity_pct', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-lr-lamp', 'energy_wh_counter', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-lr-lamp', 'energy_wh_counter')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-lr-lamp', 'energy_wh_counter', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-lr-lamp', 'power_w', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-lr-lamp', 'power_w')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-lr-lamp', 'power_w', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-lr-lamp', 'switch_output', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-lr-lamp', 'switch_output')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-lr-lamp', 'switch_output', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-plug-dehum', 'energy_wh_counter', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-plug-dehum', 'energy_wh_counter')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-plug-dehum', 'energy_wh_counter', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-plug-dehum', 'power_w', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-plug-dehum', 'power_w')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-plug-dehum', 'power_w', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-plug-dehum', 'switch_output', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-plug-dehum', 'switch_output')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-plug-dehum', 'switch_output', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-temp-br', 'relative_humidity_pct', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-temp-br', 'relative_humidity_pct')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-temp-br', 'relative_humidity_pct', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-temp-br', 'temperature_c', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-temp-br', 'temperature_c')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-temp-br', 'temperature_c', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-vornado-br', 'energy_wh_counter', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-vornado-br', 'energy_wh_counter')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-vornado-br', 'energy_wh_counter', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-vornado-br', 'power_w', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-vornado-br', 'power_w')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-vornado-br', 'power_w', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-vornado-br', 'switch_output', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-vornado-br', 'switch_output')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-vornado-br', 'switch_output', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-vornado-lv', 'energy_wh_counter', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-vornado-lv', 'energy_wh_counter')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-vornado-lv', 'energy_wh_counter', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-vornado-lv', 'power_w', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-vornado-lv', 'power_w')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-vornado-lv', 'power_w', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shelly-vornado-lv', 'switch_output', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shelly-vornado-lv', 'switch_output')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shelly-vornado-lv', 'switch_output', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shellyhtg3-9070695946cc', 'relative_humidity_pct', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shellyhtg3-9070695946cc', 'relative_humidity_pct')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shellyhtg3-9070695946cc', 'relative_humidity_pct', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "history('shellyhtg3-9070695946cc', 'temperature_c', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_environment_observation('shellyhtg3-9070695946cc', 'temperature_c')",
+      "equal": true
+    },
+    {
+      "check": "environment_history('shellyhtg3-9070695946cc', 'temperature_c', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "energy_counter_history('frigidaire-dehum-lv', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "meter_observations('frigidaire-dehum-lv', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "relay_history('frigidaire-dehum-lv', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_relay('frigidaire-dehum-lv',)",
+      "equal": true
+    },
+    {
+      "check": "recovery_counter_values('frigidaire-dehum-lv', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_meter_reception('frigidaire-dehum-lv',)",
+      "equal": true
+    },
+    {
+      "check": "energy_counter_history('shelly-lr-lamp', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "meter_observations('shelly-lr-lamp', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "relay_history('shelly-lr-lamp', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_relay('shelly-lr-lamp',)",
+      "equal": true
+    },
+    {
+      "check": "recovery_counter_values('shelly-lr-lamp', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_meter_reception('shelly-lr-lamp',)",
+      "equal": true
+    },
+    {
+      "check": "energy_counter_history('shelly-plug-dehum', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "meter_observations('shelly-plug-dehum', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "relay_history('shelly-plug-dehum', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_relay('shelly-plug-dehum',)",
+      "equal": true
+    },
+    {
+      "check": "recovery_counter_values('shelly-plug-dehum', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_meter_reception('shelly-plug-dehum',)",
+      "equal": true
+    },
+    {
+      "check": "energy_counter_history('shelly-temp-br', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "meter_observations('shelly-temp-br', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "relay_history('shelly-temp-br', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_relay('shelly-temp-br',)",
+      "equal": true
+    },
+    {
+      "check": "recovery_counter_values('shelly-temp-br', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_meter_reception('shelly-temp-br',)",
+      "equal": true
+    },
+    {
+      "check": "energy_counter_history('shelly-vornado-br', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "meter_observations('shelly-vornado-br', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "relay_history('shelly-vornado-br', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_relay('shelly-vornado-br',)",
+      "equal": true
+    },
+    {
+      "check": "recovery_counter_values('shelly-vornado-br', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_meter_reception('shelly-vornado-br',)",
+      "equal": true
+    },
+    {
+      "check": "energy_counter_history('shelly-vornado-lv', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "meter_observations('shelly-vornado-lv', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "relay_history('shelly-vornado-lv', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_relay('shelly-vornado-lv',)",
+      "equal": true
+    },
+    {
+      "check": "recovery_counter_values('shelly-vornado-lv', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_meter_reception('shelly-vornado-lv',)",
+      "equal": true
+    },
+    {
+      "check": "energy_counter_history('shellyhtg3-9070695946cc', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "meter_observations('shellyhtg3-9070695946cc', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "relay_history('shellyhtg3-9070695946cc', '2026-11-26T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_relay('shellyhtg3-9070695946cc',)",
+      "equal": true
+    },
+    {
+      "check": "recovery_counter_values('shellyhtg3-9070695946cc', '2026-11-26T10:40:51+00:00', '2026-11-27T10:40:51+00:00')",
+      "equal": true
+    },
+    {
+      "check": "latest_meter_reception('shellyhtg3-9070695946cc',)",
+      "equal": true
+    },
+    {
+      "check": "energy_report",
+      "equal": true
+    },
+    {
+      "check": "latest_environment",
+      "equal": true
+    },
+    {
+      "check": "historical_environment",
+      "equal": true
+    },
+    {
+      "check": "environmental_response",
+      "equal": true
+    },
+    {
+      "check": "detect_frozen_meters",
+      "equal": true
+    },
+    {
+      "check": "reporting_health",
+      "equal": true
+    }
+  ]
+}

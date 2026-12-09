@@ -1,0 +1,4 @@
+
+.dm-properties{margin:12px 0;padding:10px 14px;border:1px solid #40536a;border-radius:8px}.dm-properties h4{margin:0 0 8px}.dm-property{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:12px;padding:5px 0;border-bottom:1px solid #33455d}.dm-property span:first-child{color:#b7c5d5}.dm-property span:last-child{overflow-wrap:anywhere}.dm-properties details{margin:6px 0;padding-left:10px}.dm-properties pre{white-space:pre-wrap;overflow-wrap:anywhere}
+
+#dm-discoveries button:disabled{background:#394553;color:#aebed0;cursor:not-allowed;opacity:.75}

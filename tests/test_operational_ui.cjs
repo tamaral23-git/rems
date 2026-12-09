@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'../src/rems/static/index.html'),'utf8');
+const code=html.slice(html.indexOf('function recent('),html.indexOf('function renderMeterRecovery('));
+const outputs={}; const ctx={op:(k,...v)=>outputs[k]=v};vm.createContext(ctx);vm.runInContext(code,ctx);
+const now=Date.now(), at=new Date(now).toISOString();
+const d={id:'frg',enabled:true,type:'frigidaire_cloud',states:{waterTankFull:{value:'NO',at}}};const s={devices:[d],frigidaire_poll_seconds:60};const r={enabled:true,devices:[{device_id:'frg',state:'reporting'}]};
+assert.equal(ctx.bucketStatus(s,r,now)[0],'ok');d.states.waterTankFull.value='YES';assert.equal(ctx.bucketStatus(s,r,now)[0],'danger');assert.equal(ctx.bucketStatus(s,r,now+181000)[1],'Bucket last seen full');d.states.waterTankFull.value='NO';assert.equal(ctx.bucketStatus(s,r,now+181000)[0],'off');assert.equal(ctx.bucketStatus(s,null,now)[0],'off');d.states.waterTankFull.value='unexpected';assert.equal(ctx.bucketStatus(s,r,now)[0],'off');
+ctx.renderOperational(s,r,null,null,null);assert.equal(outputs.system[0],'ok');assert.equal(outputs.wan[0],'off');assert.equal(outputs.meters[0],'off');
+ctx.renderOperational(s,r,null,{monitoring:{enabled:true,interval_seconds:60},latest:{checked_at:at,state:'online'}},null);assert.equal(outputs.wan[0],'ok');
+console.log('8 operational status assertions passed (plus 2 unknown-state assertions).');

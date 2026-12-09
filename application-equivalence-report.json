@@ -1,0 +1,644 @@
+{
+  "status": "passed",
+  "evaluation_time": "2026-11-28T04:13:30+00:00",
+  "measurements": 640801,
+  "checks": [
+    {
+      "path": "/api/status",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-analytics",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/reporting-health",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/meter-health",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/meter-recovery",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/annotations",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/health-events",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/notification-decisions",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/telegram-deliveries",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/network-health",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/command-audit",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/health",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-history?hours=1&aggregation_minutes=0",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-history?hours=1&aggregation_minutes=15",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-response?hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-history?hours=24&aggregation_minutes=0",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-history?hours=24&aggregation_minutes=15",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-response?hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-history?hours=168&aggregation_minutes=0",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-history?hours=168&aggregation_minutes=15",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-response?hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/energy?days=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/energy?days=7",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/energy?days=31",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=internal_humidity_pct&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=internal_humidity_pct&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=internal_humidity_pct&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=internal_temperature_c&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=internal_temperature_c&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=internal_temperature_c&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=target_humidity_pct&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=target_humidity_pct&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=frigidaire-dehum-lv&metric=target_humidity_pct&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=energy_wh_counter&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=energy_wh_counter&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=energy_wh_counter&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=power_w&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=power_w&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=power_w&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=switch_output&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=switch_output&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-lr-lamp&metric=switch_output&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=energy_wh_counter&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=energy_wh_counter&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=energy_wh_counter&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=power_w&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=power_w&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=power_w&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=switch_output&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=switch_output&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-plug-dehum&metric=switch_output&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-temp-br&metric=relative_humidity_pct&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-temp-br&metric=relative_humidity_pct&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-temp-br&metric=relative_humidity_pct&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-temp-br&metric=temperature_c&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-temp-br&metric=temperature_c&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-temp-br&metric=temperature_c&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=energy_wh_counter&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=energy_wh_counter&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=energy_wh_counter&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=power_w&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=power_w&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=power_w&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=switch_output&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=switch_output&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-br&metric=switch_output&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=energy_wh_counter&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=energy_wh_counter&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=energy_wh_counter&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=power_w&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=power_w&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=power_w&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=switch_output&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=switch_output&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shelly-vornado-lv&metric=switch_output&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shellyhtg3-9070695946cc&metric=relative_humidity_pct&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shellyhtg3-9070695946cc&metric=relative_humidity_pct&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shellyhtg3-9070695946cc&metric=relative_humidity_pct&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shellyhtg3-9070695946cc&metric=temperature_c&hours=1",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shellyhtg3-9070695946cc&metric=temperature_c&hours=24",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history?device_id=shellyhtg3-9070695946cc&metric=temperature_c&hours=168",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/frigidaire-state-transitions?state_key=waterTankFull",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/frigidaire-state-transitions?state_key=applianceState",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/frigidaire-state-transitions?state_key=mode",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/frigidaire-state-transitions?state_key=fanSpeedSetting",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/frigidaire-state-transitions?state_key=filterState",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/frigidaire-state-transitions?state_key=upgradeState",
+      "expected_status": 200,
+      "legacy_status": 200,
+      "compact_status": 200,
+      "equal": true
+    },
+    {
+      "path": "/api/history",
+      "expected_status": 400,
+      "legacy_status": 400,
+      "compact_status": 400,
+      "equal": true
+    },
+    {
+      "path": "/api/energy?days=x",
+      "expected_status": 400,
+      "legacy_status": 400,
+      "compact_status": 400,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-history?hours=0",
+      "expected_status": 400,
+      "legacy_status": 400,
+      "compact_status": 400,
+      "equal": true
+    },
+    {
+      "path": "/api/environmental-response?hours=169",
+      "expected_status": 400,
+      "legacy_status": 400,
+      "compact_status": 400,
+      "equal": true
+    }
+  ]
+}

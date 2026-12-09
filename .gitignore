@@ -1,0 +1,42 @@
+# Operational data and logs
+data/
+logs/
+
+# Archives and backups
+*.zip
+*.tar.gz
+*.bak
+
+# Python virtual environments
+.venv/
+venv/
+
+# Python generated files
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Databases and SQLite sidecars
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite*
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# IDE and temporary files
+.vscode/
+.idea/
+*.swp
+*~

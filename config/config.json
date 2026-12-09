@@ -1,0 +1,119 @@
+{
+  "timezone": "Pacific/Saipan",
+  "poll_seconds": 60,
+  "stale_after_seconds": 900,
+  "electricity": {
+    "usd_per_kwh": 0.53486,
+    "monthly_bill_reference_usd": 0.0
+  },
+  "commands": {
+    "manual_reboot_device_ids": [],
+    "trusted_client_ips": [
+      "10.0.2.1"
+    ]
+  },
+  "devices": [
+    {
+      "id": "shelly-vornado-lv",
+      "label": "Shelly Vornado-LV",
+      "room": "Living Room",
+      "type": "shelly_plug_gen4",
+      "host": "192.168.1.108",
+      "enabled": true
+    },
+    {
+      "id": "shellyhtg3-9070695946cc",
+      "label": "Shelly Temp-LV",
+      "room": "Living Room",
+      "type": "shelly_ht_gen3",
+      "host": "192.168.1.151",
+      "enabled": false,
+      "mqtt_topic": "ShellyTemp-LV"
+    },
+    {
+      "id": "shelly-lr-lamp",
+      "label": "Shelly Router Power",
+      "room": "Living Room",
+      "type": "shelly_plug_gen4",
+      "host": "192.168.1.145",
+      "enabled": true
+    },
+    {
+      "id": "shelly-plug-dehum",
+      "label": "ShellyPlug-Dehum",
+      "room": "Living Room",
+      "type": "shelly_plug_gen4",
+      "host": "192.168.1.163",
+      "enabled": true
+    },
+    {
+      "id": "shelly-vornado-br",
+      "label": "Room Vornado",
+      "room": "Bedroom",
+      "type": "shelly_plug_gen4",
+      "host": "192.168.1.153",
+      "enabled": true
+    },
+    {
+      "id": "shelly-temp-br",
+      "label": "ShellyTemp-BR",
+      "room": "Bedroom",
+      "type": "shelly_ht_gen3",
+      "host": "192.168.1.122",
+      "enabled": false,
+      "mqtt_topic": "ShellyTemp-BR"
+    }
+  ],
+  "mqtt": {
+    "host": "127.0.0.1",
+    "port": 1883,
+    "username": "rems_sensor"
+  },
+  "frigidaire": {
+    "id": "frigidaire-dehum-lv",
+    "label": "Frigidaire DehumLV",
+    "room": "Living Room",
+    "type": "frigidaire_cloud",
+    "enabled": true,
+    "nickname": "DehumLV",
+    "poll_seconds": 60,
+    "credentials_file": "~/.config/rems/frigidaire.json",
+    "session_file": "~/.config/rems/frigidaire-session.json",
+    "country_code": "US"
+  },
+  "meter_monitoring": {
+    "enabled": true,
+    "adaptive": true,
+    "window_minutes": 30,
+    "minimum_observation_seconds": 300,
+    "min_samples": 6,
+    "max_sample_gap_seconds": 120,
+    "min_expected_energy_wh": 0.5,
+    "energy_tolerance_wh": 0.001,
+    "min_active_power_w": 1.0
+    },
+    "meter_recovery": {
+        "enabled": true,
+        "device_ids": [
+            "shelly-lr-lamp",
+            "shelly-vornado-lv",
+            "shelly-vornado-br",
+            "shelly-plug-dehum"
+        ],
+        "confirmation_seconds": 0,
+        "verification_seconds": 300
+    },
+  "network_monitoring": {
+    "enabled": true,
+    "router_host": "192.168.1.1",
+    "router_plug_device_id": "shelly-lr-lamp",
+    "interval_seconds": 60,
+    "failure_threshold": 5,
+    "targets": [
+      "https://www.google.com/generate_204",
+      "https://www.gstatic.com/generate_204",
+      "https://www.cloudflare.com/cdn-cgi/trace"
+    ],
+    "automatic_recovery_enabled": true
+  }
+}
