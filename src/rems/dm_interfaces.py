@@ -20,9 +20,15 @@ class MQTTDiscovery:
 
 class ConfiguredInventory:
     def __init__(self, config):
-        self.devices = {d['id']: d for d in config['devices']}
+        self.devices = {}
+        devices = list(config['devices'])
         if config.get('frigidaire', {}).get('enabled'):
-            d = config['frigidaire']; self.devices[d['id']] = d
+            devices.append(config['frigidaire'])
+        for device in devices:
+            key = device.get('id')
+            if not isinstance(key, str) or not key.strip() or key in self.devices:
+                raise ValueError('Invalid or duplicate configured device ID')
+            self.devices[key] = device
 
     def hardware_hint(self, device):
         value = device.get('hardware_identity') or device.get('id', '')

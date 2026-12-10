@@ -16,6 +16,7 @@ import logging
 LOG=logging.getLogger(__name__)
 
 from .dm_registry import DEFAULT_REGISTRY
+from .managed_resources import ManagedResources
 
 def can_reuse(prior, current, now):
     """Only skip full reads with complete, recent, same-device evidence."""
@@ -77,6 +78,7 @@ class DeviceManager:
         self.path=Path(raw_path).parent / 'device-management.db'
         self.adapter: InspectionAdapter=adapter or ShellyAdapter()
         self.configured=ConfiguredInventory(config)
+        self.resources=ManagedResources(config, self.configured, self.registry)
         self.mqtt_discovery=MQTTDiscovery()
         self.mdns_discovery=MDNSDiscovery()
         self.mqtt_devices={d["mqtt_topic"]:d for d in config["devices"] if d.get("mqtt_topic") and d.get("type")=="shelly_ht_gen3"}
@@ -84,10 +86,23 @@ class DeviceManager:
         self.adapters={"shelly":self.adapter}
         self.protocols={"http-json-rpc": "read-only"}
         self.lock=threading.Lock()
+        self.diagnostic_lock=threading.Lock()
+        self.diagnostics={}
         self.last_probe=0
         self.hints={}
         self.hint_lock=threading.Lock()
         self.discovery_health={"last_cycle":None,"mdns":"not run","mqtt_announcements":0,"probe_failures":0}
+
+    def record_diagnostics(self, device_id, evidence):
+        with self.diagnostic_lock:
+            self.diagnostics[device_id] = evidence
+
+    def device_diagnostics(self, device_id):
+        with self.diagnostic_lock:
+            evidence = self.diagnostics.get(device_id)
+        if not evidence or not 0 <= time.time()-evidence['received_epoch'] <= max(180, 3*int(self.config.get('poll_seconds',60))):
+            return {'state':'unknown','issues':[], 'recovery_authorized':False}
+        return dict(evidence)
 
     def sensor_power_health(self, reports=None):
         """Shared read-only assessment for Overview and inventory."""
@@ -155,6 +170,7 @@ class DeviceManager:
             row['interface_evidence']=self.configured.evidence(d,row,row['inspection'],mqtt_seen.get(row['device_id']) or (row.get('last_sample_at') if d.get('mqtt_topic') else None),attempts.get(row.get('collection_address') or row.get('host')))
             row['identity_evidence']='persistent RPC binding; original enrollment may be legacy' if binding else 'configured only; hardware unverified'
             if row['type']=='shelly_plug_gen4':
+                row['device_diagnostics']=self.device_diagnostics(row['device_id'])
                 row['enrollment_status']='bound' if binding else 'awaiting explicit hardware_identity and matching inspection'
                 if binding and d.get('hardware_identity') and self.configured.hardware_hint(d)!=binding:
                     row['enrollment_status']='configured hardware identity conflicts with persistent binding'

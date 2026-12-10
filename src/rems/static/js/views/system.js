@@ -58,8 +58,9 @@ function renderOperational(status,reports,meters,network,recovery){
  op('wan',ns==='online'?'ok':ns==='degraded'?'warn':['wan_unreachable','router_unreachable'].includes(ns)?'danger':'off',({online:'WAN online',degraded:'WAN degraded',wan_unreachable:'WAN offline',router_unreachable:'Router offline'})[ns]||'WAN unknown');
  const plugs=devices.filter(d=>d.type==='shelly_plug_gen4'), ms=meters?.devices||[], active=(recovery?.history||[]).filter(x=>!x.closed_at);
  const frozen=ms.filter(x=>x.suspected_frozen), failed=active.some(x=>x.outcome==='unverified');
- const good=plugs.filter(d=>rs.find(r=>r.device_id===d.id)?.state==='reporting'&&['switch_off','idle_or_low_consumption','changing_readings'].includes(ms.find(m=>m.device_id===d.id)?.reason)).length;
- op('meters',failed?'danger':frozen.length||active.length?'warn':meters?.enabled&&plugs.length&&good===plugs.length&&recovery?'ok':'off',failed?'Meter recovery unverified':active.length?'Meter recovery active':frozen.length?'Meter suspected frozen':`Meters ${good}/${plugs.length}`, 'Verified meter states; idle/off are normal');
+ const diagnosticWarnings=ms.filter(x=>x.device_diagnostics?.state==='warning');
+ const good=plugs.filter(d=>rs.find(r=>r.device_id===d.id)?.state==='reporting'&&ms.find(m=>m.device_id===d.id)?.device_diagnostics?.state==='no_anomaly_detected'&&['switch_off','idle_or_low_consumption','changing_readings'].includes(ms.find(m=>m.device_id===d.id)?.reason)).length;
+ op('meters',failed?'danger':frozen.length||active.length||diagnosticWarnings.length?'warn':meters?.enabled&&plugs.length&&good===plugs.length&&recovery?'ok':'off',failed?'Meter recovery unverified':active.length?'Meter recovery active':frozen.length?'Meter suspected frozen':diagnosticWarnings.length?'Device diagnostic warning':`Meters ${good}/${plugs.length}`, diagnosticWarnings.map(x=>x.label+': '+x.device_diagnostics.issues.join(', ')).join('; ')||'Meter and device diagnostic evidence');
  op('bucket',...bucketStatus(status,reports));
 }
 function renderMeterRecovery(result,devices){
@@ -93,7 +94,8 @@ async function renderSystemStatus(devices,status){
   main.append(sub);
   if(device.type==='shelly_plug_gen4'){
    if(meter){const names={switch_off:'Off',idle_or_low_consumption:'On · Idle',changing_readings:'Meter: changing',energy_not_advancing_under_load:'Meter: suspected frozen',switch_state_unknown:'Meter: switch state unknown',insufficient_data:'Meter: checking',insufficient_time_coverage_or_stale:'Meter: checking'};const label=names[meter.reason]||'Meter: not verified';const ok=['switch_off','idle_or_low_consumption','changing_readings'].includes(meter.reason);const m=el('span',label,'system-health '+(meter.suspected_frozen?'warn':ok?'ok':'off'));m.title='Independent meter analysis · '+meter.reason;controls.append(m)}
-   else controls.append(el('span',meters.error?'Meter health unavailable':'Meter not evaluated','system-subtext'));
+   if(meter?.device_diagnostics?.state==='warning'){const diag=el('span','Device diagnostic warning','system-health warn');diag.title=meter.device_diagnostics.issues.join(', ');controls.append(diag)}
+   if(!meter) controls.append(el('span',meters.error?'Meter health unavailable':'Meter not evaluated','system-subtext'));
   }
   if(allowed.has(device.id)&&device.type==='shelly_plug_gen4')controls.append(rebootButton(device));
   line.append(main,controls);list.append(line);

@@ -1,0 +1,154 @@
+{
+  "expected_devices": {
+    "shelly-vornado-lv": "shelly_plug_gen4",
+    "shellyhtg3-9070695946cc": "shelly_ht_gen3",
+    "shelly-lr-lamp": "shelly_plug_gen4",
+    "shelly-plug-dehum": "shelly_plug_gen4",
+    "shelly-vornado-br": "shelly_plug_gen4",
+    "shelly-temp-br": "shelly_ht_gen3",
+    "frigidaire-dehum-lv": "frigidaire_cloud"
+  },
+  "managed_resources": {
+    "resources": [
+      {
+        "id": "vornado-lv",
+        "category": "appliance",
+        "label": "Living room Vornado"
+      },
+      {
+        "id": "vornado-br",
+        "category": "appliance",
+        "label": "Bedroom Vornado"
+      },
+      {
+        "id": "router",
+        "category": "appliance",
+        "label": "Router"
+      },
+      {
+        "id": "wan",
+        "category": "service",
+        "label": "WAN connectivity"
+      },
+      {
+        "id": "frigidaire-cloud",
+        "category": "service",
+        "label": "Frigidaire cloud service"
+      },
+      {
+        "id": "zone-lv",
+        "category": "zone",
+        "label": "Living room"
+      },
+      {
+        "id": "zone-br",
+        "category": "zone",
+        "label": "Bedroom"
+      }
+    ],
+    "relationships": [
+      {
+        "source": "shelly-vornado-lv",
+        "kind": "supplies",
+        "target": "vornado-lv"
+      },
+      {
+        "source": "shelly-vornado-br",
+        "kind": "supplies",
+        "target": "vornado-br"
+      },
+      {
+        "source": "shelly-lr-lamp",
+        "kind": "supplies",
+        "target": "router"
+      },
+      {
+        "source": "shelly-plug-dehum",
+        "kind": "supplies",
+        "target": "frigidaire-dehum-lv"
+      },
+      {
+        "source": "wan",
+        "kind": "depends_on",
+        "target": "router"
+      },
+      {
+        "source": "frigidaire-cloud",
+        "kind": "depends_on",
+        "target": "wan"
+      },
+      {
+        "source": "shellyhtg3-9070695946cc",
+        "kind": "observes",
+        "target": "zone-lv"
+      },
+      {
+        "source": "shelly-temp-br",
+        "kind": "observes",
+        "target": "zone-br"
+      }
+    ],
+    "responsibilities": {
+      "shelly-vornado-lv": [
+        "observe",
+        "maintain"
+      ],
+      "shellyhtg3-9070695946cc": [
+        "observe",
+        "maintain"
+      ],
+      "shelly-lr-lamp": [
+        "observe",
+        "maintain"
+      ],
+      "shelly-plug-dehum": [
+        "observe",
+        "maintain"
+      ],
+      "shelly-vornado-br": [
+        "observe",
+        "maintain"
+      ],
+      "shelly-temp-br": [
+        "observe",
+        "maintain"
+      ],
+      "frigidaire-dehum-lv": [
+        "observe",
+        "maintain"
+      ],
+      "vornado-lv": [
+        "observe",
+        "maintain",
+        "coordinate",
+        "optimize"
+      ],
+      "vornado-br": [
+        "observe",
+        "maintain",
+        "coordinate",
+        "optimize"
+      ],
+      "router": [
+        "observe",
+        "maintain"
+      ],
+      "wan": [
+        "observe",
+        "maintain"
+      ],
+      "frigidaire-cloud": [
+        "observe",
+        "maintain"
+      ],
+      "zone-lv": [
+        "observe",
+        "optimize"
+      ],
+      "zone-br": [
+        "observe",
+        "optimize"
+      ]
+    }
+  }
+}

@@ -107,7 +107,11 @@ def collect_once(config, db_path, manager=None):
                 db.execute('''INSERT INTO device_health VALUES (?,?,?,NULL)
                     ON CONFLICT(device_id) DO UPDATE SET last_attempt=excluded.last_attempt,
                     last_success=excluded.last_success,error=NULL''', (device['id'], now, now))
+            if manager and device['type']=='shelly_plug_gen4':
+                manager.record_diagnostics(device['id'], getattr(metrics,'diagnostics',None))
         except Exception as exc:
+            if manager and device['type']=='shelly_plug_gen4':
+                manager.record_diagnostics(device['id'], None)
             LOG.warning('Device %s: %s', device['id'], exc)
             with sqlite3.connect(db_path, timeout=15) as db:
                 db.execute('''INSERT INTO device_health VALUES (?,?,NULL,?)
@@ -183,6 +187,10 @@ def create_app(config, db_path):
     @app.get('/api/device-management')
     def device_inventory():
         return jsonify(manager.inventory())
+
+    @app.get('/api/managed-resources')
+    def managed_resources():
+        return jsonify(manager.resources.snapshot(manager.inventory()))
 
     @app.post('/api/device-management/probe')
     def device_probe():
@@ -351,8 +359,10 @@ def create_app(config, db_path):
         settings = config.get('meter_monitoring', {})
         if not settings.get('enabled', True):
             return jsonify({'enabled': False, 'devices': []})
-        return jsonify({'enabled': True, 'generated_at': utc_now(),
-                        'devices': detect_frozen_meters(db_path, config['devices'], settings)})
+        rows = detect_frozen_meters(db_path, config['devices'], settings)
+        for row in rows:
+            row['device_diagnostics'] = manager.device_diagnostics(row['device_id'])
+        return jsonify({'enabled': True, 'generated_at': utc_now(), 'devices': rows})
 
     def set_recovery(audit_id, outcome, detail):
         with sqlite3.connect(db_path, timeout=15) as db:

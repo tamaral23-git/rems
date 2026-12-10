@@ -1,5 +1,10 @@
 """Shelly Gen2+ RPC read-only adapter; verify endpoints/fields against device firmware."""
 import requests
+from .shelly_diagnostics import assess
+
+class MeterSamples(list):
+    """Backward-compatible samples with separate diagnostic evidence."""
+    pass
 
 class ShellyError(Exception):
     pass
@@ -32,7 +37,7 @@ def read_device(device, timeout=4):
         data = response.json()
     except (requests.RequestException, ValueError) as exc:
         raise ShellyError(str(exc)) from exc
-    metrics = []
+    metrics = MeterSamples()
     dtype = device['type']
     if dtype == 'shelly_ht_gen3':
         for section, key, metric, unit in (
@@ -44,6 +49,7 @@ def read_device(device, timeout=4):
                 metrics.append((metric, float(value), unit))
     elif dtype == 'shelly_plug_gen4':
         # Shelly Gen4 plug is expected to expose switch:0; confirm with actual response.
+        metrics.diagnostics = assess(data)
         switch = data.get('switch:0', {})
         power = switch.get('apower')
         energy = (switch.get('aenergy') or {}).get('total')
