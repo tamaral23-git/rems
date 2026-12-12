@@ -58,6 +58,8 @@ def observe(path, device, payload):
                 old.update(lifecycle='sleep announced',sleep_at=now)
             old.update(received_at=now,device_timestamp=params.get('ts') if type(params.get('ts')) in (int,float) else None)
         db.execute('INSERT OR REPLACE INTO ht_status VALUES (?,?)',(device['id'],json.dumps(old,allow_nan=False)))
+    if not old.get('identity_conflict') and old.get('identity')==src:
+        return src, params, datetime.fromisoformat(now).timestamp()
 
 
 def power_health(snapshot, reporting_state, stale_seconds=1800, now=None):

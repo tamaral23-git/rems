@@ -1,11 +1,11 @@
 import {el} from './formatting.js';
 const seriesColors=['#6bb9ff','#f6b86a','#8de0aa'];
-function drawChart(id,series,rangeHours){
+function drawChart(id,series,rangeHours,options={}){
  const svg=document.getElementById('chart-'+id),NS='http://www.w3.org/2000/svg';
  svg.replaceChildren();svg.setAttribute('viewBox','0 0 850 240');
  const add=(tag,attrs,text)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(text!==undefined)e.textContent=text;svg.append(e);return e};
  const legend=document.getElementById('legend-'+id);legend.replaceChildren();
- const colors=id.startsWith('frig-')?['#8de0aa']:seriesColors;
+ const colors=id.startsWith('frig-')?['#8de0aa']:series.map((_,i)=>seriesColors[i%seriesColors.length]);
  series.forEach((s,i)=>{const span=el('span',s.label+' ('+s.samples.length+' readings)');span.style.setProperty('--line',colors[i]);legend.append(span)});
  const all=series.flatMap(s=>s.samples.filter(x=>Number.isFinite(x.value)&&Number.isFinite(x.t)));
  if(!all.length){add('text',{x:425,y:125,fill:'#aebed0','text-anchor':'middle'},'No observations for selected period');return}
@@ -20,7 +20,7 @@ function drawChart(id,series,rangeHours){
  ordered.forEach((samples,i)=>{
   let group=[];
   const flush=()=>{if(group.length>1)add('polyline',{points:group.map(x=>`${X(x.t).toFixed(1)},${Y(x.value).toFixed(1)}`).join(' '),fill:'none',stroke:colors[i],'stroke-width':2});else if(group.length===1)add('circle',{cx:X(group[0].t),cy:Y(group[0].value),r:3,fill:colors[i]});group=[]};
-  for(let j=0;j<samples.length;j++){if(j&&samples[j].t-samples[j-1].t>Math.max(30*60*1000,(xmax-xmin)/12))flush();group.push(samples[j])}flush();
+  for(let j=0;j<samples.length;j++){if(j&&samples[j].t-samples[j-1].t>(options.gapMs??Math.max(30*60*1000,(xmax-xmin)/12)))flush();group.push(samples[j])}flush();
  });
  // Pointer interaction uses actual recorded samples; no synthetic/interpolated values.
  const parent=svg.parentElement;parent.classList.add('chart-container');
@@ -29,7 +29,7 @@ function drawChart(id,series,rangeHours){
  const dots=ordered.map((_,i)=>add('circle',{cx:0,cy:0,r:4,fill:colors[i],stroke:'#142235','stroke-width':2,visibility:'hidden'}));
  const nearest=(arr,t)=>{if(!arr.length)return null;let lo=0,hi=arr.length;while(lo<hi){const m=(lo+hi)>>1;if(arr[m].t<t)lo=m+1;else hi=m}if(lo===0)return arr[0];if(lo===arr.length)return arr[arr.length-1];return t-arr[lo-1].t<=arr[lo].t-t?arr[lo-1]:arr[lo]};
  const fmt=t=>new Intl.DateTimeFormat('en-US',{timeZone:'Pacific/Saipan',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(new Date(t))+' ChST';
- const unit=id.includes('ah')?'g/m³':id.includes('rh')?'%':'°C';
+ const unit=options.unit??(id.includes('ah')?'g/m³':id.includes('rh')?'%':'°C');
  svg.onpointermove=event=>{
   const rect=svg.getBoundingClientRect();if(!rect.width)return;
   const px=(event.clientX-rect.left)*850/rect.width;

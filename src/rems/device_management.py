@@ -11,12 +11,14 @@ from .reporting_health import reporting_health, DEFAULT_THRESHOLDS
 from .dm_discovery import inspect_extensions, fingerprint
 from .dm_observations import changes
 from .dm_interfaces import ConfiguredInventory, MQTTDiscovery, MDNSDiscovery, InspectionAdapter
-from . import ht_status
+from . import ht_status, diagnostic_history
+from .adapters.shelly_diagnostics import telemetry
 import logging
 LOG=logging.getLogger(__name__)
 
 from .dm_registry import DEFAULT_REGISTRY
 from .managed_resources import ManagedResources
+from . import relationship_history
 
 def can_reuse(prior, current, now):
     """Only skip full reads with complete, recent, same-device evidence."""
@@ -65,6 +67,8 @@ class ShellyAdapter:
             config_available = True
             switch = cfg.get('switch:0') or {}
             settings = {k:switch[k] for k in ('initial_state','auto_on','auto_on_delay','auto_off','auto_off_delay') if k in switch and isinstance(switch[k],(str,int,float,bool))}
+            ntp=((cfg.get('sys') or {}).get('sntp') or {}).get('server')
+            if isinstance(ntp,str) and len(ntp)<=253: settings['ntp_server']=ntp
         except (requests.RequestException, ValueError):
             pass
         return dict(observation, configuration_available=config_available, configuration=settings)
@@ -79,6 +83,7 @@ class DeviceManager:
         self.adapter: InspectionAdapter=adapter or ShellyAdapter()
         self.configured=ConfiguredInventory(config)
         self.resources=ManagedResources(config, self.configured, self.registry)
+        self.relationship_revision=None
         self.mqtt_discovery=MQTTDiscovery()
         self.mdns_discovery=MDNSDiscovery()
         self.mqtt_devices={d["mqtt_topic"]:d for d in config["devices"] if d.get("mqtt_topic") and d.get("type")=="shelly_ht_gen3"}
@@ -88,14 +93,38 @@ class DeviceManager:
         self.lock=threading.Lock()
         self.diagnostic_lock=threading.Lock()
         self.diagnostics={}
+        self.diagnostic_path=self.path.with_name('device-diagnostics.db')
         self.last_probe=0
         self.hints={}
         self.hint_lock=threading.Lock()
         self.discovery_health={"last_cycle":None,"mdns":"not run","mqtt_announcements":0,"probe_failures":0}
 
-    def record_diagnostics(self, device_id, evidence):
+    def initialize_relationship_history(self):
+        """Explicit application startup persistence; construction remains read-only."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.relationship_revision=relationship_history.record(self.path, self.resources)
+        return self.relationship_revision
+
+    def record_diagnostics(self, device_id, evidence, identity=None):
         with self.diagnostic_lock:
             self.diagnostics[device_id] = evidence
+        if evidence and identity:
+            try:
+                received=evidence['received_epoch']
+                data=telemetry(evidence.get('status_evidence',{}),received)
+                data['issues']=evidence.get('issues',[])
+                with sqlite3.connect(self.path) as db:
+                    row=db.execute('SELECT payload FROM discoveries WHERE identity=?',(identity,)).fetchone()
+                if row:
+                    cfg=json.loads(row[0])
+                    data['firmware']=cfg.get('firmware')
+                    data['configuration_verification']=cfg.get('configuration_verification')
+                    data['configuration_revisions']=cfg.get('revisions')
+                    data['configuration_reference_at']=cfg.get('last_full_inspection_at')
+                    data['ntp_server']=cfg.get('configuration',{}).get('ntp_server')
+                diagnostic_history.record(self.diagnostic_path,self.raw_path,device_id,identity,received,'http',data)
+            except Exception:
+                LOG.exception('Diagnostic persistence failed; measurement collection unaffected')
 
     def device_diagnostics(self, device_id):
         with self.diagnostic_lock:
@@ -246,7 +275,13 @@ class DeviceManager:
     def observe_mqtt(self, topic, payload):
         prefix,_,suffix=topic.partition("/")
         if suffix=="events/rpc" and prefix in self.mqtt_devices:
-            ht_status.observe(self.path,self.mqtt_devices[prefix],payload)
+            observation=ht_status.observe(self.path,self.mqtt_devices[prefix],payload)
+            if observation:
+                try:
+                    identity,status,received=observation
+                    diagnostic_history.record(self.diagnostic_path,self.raw_path,self.mqtt_devices[prefix]['id'],identity,received,'mqtt',telemetry(status,received))
+                except Exception:
+                    LOG.exception('Passive diagnostic persistence failed')
             return
         device_id=self.mqtt_discovery.measurement(topic,payload,self.mqtt_devices)
         if device_id:
@@ -306,7 +341,7 @@ class DeviceManager:
                     self.schema(db)
                     row=db.execute('SELECT payload FROM discoveries WHERE identity=?',(observation['identity'],)).fetchone()
                 prior=json.loads(row[0]) if row else None
-                reused=periodic and can_reuse(prior, observation, datetime.now(timezone.utc))
+                reused=periodic and bool(prior and prior.get('ntp_extraction_version') == 1) and can_reuse(prior, observation, datetime.now(timezone.utc))
                 return reused
             try:
                 result=self.adapter.inspect(host, reuse=reuse) if isinstance(self.adapter,ShellyAdapter) else self.adapter.inspect(host)
@@ -344,6 +379,7 @@ class DeviceManager:
                             result['configuration_available']=True
                     else:
                         result['configuration_verification']='full inspection verified'
+                        result['ntp_extraction_version']=1
                         result['last_full_inspection_at']=now
                 result['last_revision_check_at']=now
             self.record_attempt(str(address),'reachable at last attempt', 'partial inspection' if result.get('errors') or not result.get('configuration_available') else None)

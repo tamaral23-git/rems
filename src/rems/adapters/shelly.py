@@ -50,6 +50,9 @@ def read_device(device, timeout=4):
     elif dtype == 'shelly_plug_gen4':
         # Shelly Gen4 plug is expected to expose switch:0; confirm with actual response.
         metrics.diagnostics = assess(data)
+        # Retain only relevant status sections, not network credentials.
+        metrics.diagnostics["status_evidence"] = {k: data[k] for k in ("sys", "switch:0", "matter", "ble", "cloud") if k in data}
+        metrics.diagnostics['status_evidence']['wifi'] = {'rssi': (data.get('wifi') or {}).get('rssi')}
         switch = data.get('switch:0', {})
         power = switch.get('apower')
         energy = (switch.get('aenergy') or {}).get('total')

@@ -99,7 +99,8 @@ def collect_once(config, db_path, manager=None):
             continue
         now = utc_now()
         try:
-            metrics = read_device(manager.collection_target(device) if manager else device)
+            target = manager.collection_target(device) if manager else device
+            metrics = read_device(target)
             with sqlite3.connect(db_path, timeout=15) as db:
                 measurements_repo.insert_many(db, [
                     (device['id'], device['room'], metric, value, unit, now, now, device['type'], 'ok')
@@ -108,7 +109,7 @@ def collect_once(config, db_path, manager=None):
                     ON CONFLICT(device_id) DO UPDATE SET last_attempt=excluded.last_attempt,
                     last_success=excluded.last_success,error=NULL''', (device['id'], now, now))
             if manager and device['type']=='shelly_plug_gen4':
-                manager.record_diagnostics(device['id'], getattr(metrics,'diagnostics',None))
+                manager.record_diagnostics(device['id'], getattr(metrics,'diagnostics',None), target.get('expected_identity'))
         except Exception as exc:
             if manager and device['type']=='shelly_plug_gen4':
                 manager.record_diagnostics(device['id'], None)
@@ -180,6 +181,7 @@ def create_app(config, db_path):
 
     from .device_management import DeviceManager
     manager = DeviceManager(config, db_path)
+    manager.initialize_relationship_history()
     app.extensions["device_manager"] = manager
     identity_service = IdentityService(manager)
     app.extensions["device_identity"] = identity_service
@@ -188,9 +190,34 @@ def create_app(config, db_path):
     def device_inventory():
         return jsonify(manager.inventory())
 
+    @app.get('/api/device-diagnostics/history')
+    def diagnostic_history_api():
+        from .diagnostic_history import history
+        did=request.args.get('device_id','')
+        try:
+            limit=int(request.args.get('limit','500'))
+            if did not in devices or not 1<=limit<=10000: raise ValueError()
+        except ValueError:
+            return jsonify({'error':'valid device_id and limit 1..10000 required'}),400
+        return jsonify({'device_id':did,'samples':history(manager.diagnostic_path,did,limit)})
+
     @app.get('/api/managed-resources')
     def managed_resources():
-        return jsonify(manager.resources.snapshot(manager.inventory()))
+        return jsonify({**manager.resources.snapshot(manager.inventory()),
+                        "relationship_revision": manager.relationship_revision})
+
+    @app.get('/api/managed-resources/revisions')
+    def managed_resource_revisions():
+        from .relationship_history import history
+        try:
+            limit=int(request.args.get("limit", "100"))
+            before=request.args.get("before", type=int)
+            if not 1<=limit<=1000 or ("before" in request.args and (before is None or before<1)):
+                raise ValueError()
+        except ValueError:
+            return jsonify({"error":"invalid limit or before revision"}),400
+        return jsonify({"revisions":history(manager.path, limit=limit, before=before),
+                        "authority":"descriptive only", "time_basis":"configuration observed at startup; declared effective periods retained"})
 
     @app.post('/api/device-management/probe')
     def device_probe():
@@ -578,7 +605,7 @@ def main():
             while not stop.is_set():
                 try:
                     result = check_network_once(config, db_path, identity_service=app.extensions['device_identity'])
-                    check_meter_recovery(config, db_path, result, identity_service=app.extensions['device_identity'])
+                    check_meter_recovery(config, db_path, result, identity_service=app.extensions['device_identity'], diagnostics=app.extensions['device_manager'].device_diagnostics)
                     if result['state'] != 'online':
                         LOG.warning('Network monitoring: %s (WAN %s/%s)',
                                     result['state'], result['wan_successes'], result['wan_attempts'])
