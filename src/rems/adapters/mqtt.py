@@ -1,3 +1,4 @@
+from ..observation_handlers import Handler, ObservationHandlers, project
 from .. import production_repository as measurements_repo
 """Event-driven Shelly H&T MQTT collector, sharing REMS SQLite storage."""
 import json
@@ -42,16 +43,15 @@ def parse_measurements(topic, payload, topic_devices):
 def save_measurements(db_path, device, measurements, now=None):
     now = now or utc_now()
     with sqlite3.connect(db_path, timeout=15) as db:
-        measurements_repo.insert_many(db, [
-            (device['id'], device['room'], metric, value, unit, now, now, 'mqtt', 'ok')
-            for metric, value, unit in measurements])
+        measurements_repo.insert_many(db, project(device, measurements, now, 'mqtt'))
         db.execute("""INSERT INTO device_health VALUES (?,?,?,NULL)
             ON CONFLICT(device_id) DO UPDATE SET last_attempt=excluded.last_attempt,
             last_success=excluded.last_success,error=NULL""", (device['id'], now, now))
 
 
 class MQTTCollector:
-    def __init__(self, config, db_path, discovery=None):
+    def __init__(self, config, db_path, discovery=None, handlers=None):
+        self.handlers = handlers if handlers is not None else ObservationHandlers((Handler('mqtt', 'passive', parse_measurements),))
         self.db_path = db_path
         self.discovery = discovery
         self.config = config.get('mqtt', {})
@@ -89,7 +89,7 @@ class MQTTCollector:
                     self.discovery(msg.topic,msg.payload)
                 except Exception:
                     LOG.exception("MQTT discovery evidence failed; continuing collection")
-            parsed = parse_measurements(msg.topic, msg.payload, self.devices)
+            parsed = self.handlers.invoke('mqtt', 'passive', msg.topic, msg.payload, self.devices)
             if parsed:
                 try:
                     save_measurements(self.db_path, *parsed)

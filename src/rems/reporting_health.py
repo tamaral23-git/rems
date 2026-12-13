@@ -3,7 +3,7 @@ from . import production_repository as measurements_repo
 import sqlite3
 from datetime import datetime, timezone
 
-DEFAULT_THRESHOLDS = {'shelly_plug_gen4': 180, 'shelly_ht_gen3': 1800, 'frigidaire_cloud': 240}
+from .reporting_profiles import DEFAULT_THRESHOLDS, reporting_profile
 
 
 def _age(value, now):
@@ -21,8 +21,6 @@ def _age(value, now):
 def reporting_health(db_path, config, now=None):
     now = now or datetime.now(timezone.utc)
     settings = config.get('reporting_monitoring', {})
-    thresholds = dict(DEFAULT_THRESHOLDS)
-    thresholds.update(settings.get('stale_seconds_by_type', {}))
     devices = list(config['devices'])
     if config.get('frigidaire', {}).get('enabled'):
         devices.append(config['frigidaire'])
@@ -33,13 +31,14 @@ def reporting_health(db_path, config, now=None):
     results = []
     for device in devices:
         kind = device['type']
-        active = bool(device.get('enabled')) or (kind == 'shelly_ht_gen3' and bool(device.get('mqtt_topic')))
+        profile = reporting_profile(device, config)
+        active = profile.active
         h = health.get(device['id'], {})
         last_sample = samples.get(device['id'], {}).get('last_sample')
         age = _age(last_sample, now)
         attempt_age = _age(h.get('last_attempt'), now)
         success_age = _age(h.get('last_success'), now)
-        threshold = int(thresholds.get(kind, 900))
+        threshold = profile.stale_seconds
         error = h.get('error')
         # MQTT last_attempt is updated by incoming messages, not a periodic poll.
         # Its absence cannot prove a broker or collector failure.

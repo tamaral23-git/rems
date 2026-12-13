@@ -1,0 +1,104 @@
+{
+  "observed_at": "2026-12-13T00:58:46.794576+00:00",
+  "checks": {
+    "inventory_nonempty_unique": true,
+    "relationship_endpoints": true,
+    "revision_matches": true,
+    "descriptive_authority": true,
+    "diagnostic_history_present": true
+  },
+  "evidence": {
+    "resource_count": 14,
+    "relationship_count": 8,
+    "revision": 1,
+    "diagnostics": {
+      "shelly-vornado-lv": {
+        "count": 10,
+        "latest_epoch": 1797123496.8190298,
+        "ordered": true
+      },
+      "shellyhtg3-9070695946cc": {
+        "count": 10,
+        "latest_epoch": 1797123184.367629,
+        "ordered": true
+      },
+      "shelly-lr-lamp": {
+        "count": 10,
+        "latest_epoch": 1797123497.0257528,
+        "ordered": true
+      },
+      "shelly-plug-dehum": {
+        "count": 10,
+        "latest_epoch": 1797123497.2365468,
+        "ordered": true
+      },
+      "shelly-vornado-br": {
+        "count": 10,
+        "latest_epoch": 1797123497.445583,
+        "ordered": true
+      },
+      "shelly-temp-br": {
+        "count": 10,
+        "latest_epoch": 1797123424.176525,
+        "ordered": true
+      }
+    },
+    "meters": [
+      {
+        "device_id": "shelly-vornado-lv",
+        "reason": "insufficient_data",
+        "suspected_frozen": false,
+        "diagnostic_state": "no_anomaly_detected"
+      },
+      {
+        "device_id": "shelly-lr-lamp",
+        "reason": "insufficient_data",
+        "suspected_frozen": false,
+        "diagnostic_state": "no_anomaly_detected"
+      },
+      {
+        "device_id": "shelly-plug-dehum",
+        "reason": "insufficient_data",
+        "suspected_frozen": false,
+        "diagnostic_state": "no_anomaly_detected"
+      },
+      {
+        "device_id": "shelly-vornado-br",
+        "reason": "insufficient_data",
+        "suspected_frozen": false,
+        "diagnostic_state": "no_anomaly_detected"
+      }
+    ],
+    "reporting": [
+      {
+        "device_id": "shelly-vornado-lv",
+        "state": "reporting"
+      },
+      {
+        "device_id": "shellyhtg3-9070695946cc",
+        "state": "reporting"
+      },
+      {
+        "device_id": "shelly-lr-lamp",
+        "state": "reporting"
+      },
+      {
+        "device_id": "shelly-plug-dehum",
+        "state": "reporting"
+      },
+      {
+        "device_id": "shelly-vornado-br",
+        "state": "reporting"
+      },
+      {
+        "device_id": "shelly-temp-br",
+        "state": "reporting"
+      },
+      {
+        "device_id": "frigidaire-dehum-lv",
+        "state": "reporting"
+      }
+    ]
+  },
+  "errors": {}
+}

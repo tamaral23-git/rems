@@ -32,6 +32,18 @@ def detect_frozen_meters(db_path, devices, settings, now=None):
                 paired.setdefault(at, {})[metric] = value
             points = [(at, v['power_w'], v['energy_wh_counter']) for at,v in sorted(paired.items())
                       if 'power_w' in v and 'energy_wh_counter' in v]
+            # Positive evidence uses the latest contiguous ON pair, independently
+            # of the unchanged suffix used for freeze detection.
+            advancing = False
+            if adaptive and len(points) >= 2:
+                a, b = points[-2:]
+                switches = dict(measurements_repo.relay_history(db, device['id'], cutoff))
+                gap = (datetime.fromisoformat(b[0])-datetime.fromisoformat(a[0])).total_seconds()
+                age = (now-datetime.fromisoformat(b[0])).total_seconds()
+                advancing = (0 < gap <= max_gap and 0 <= age <= max_gap
+                             and switches.get(a[0]) == switches.get(b[0]) == 1
+                             and a[2] >= 0 and b[2]-a[2] > energy_tolerance
+                             and min(a[1], b[1]) >= min_active_power)
             if adaptive and points:
                 # Use only the contiguous, unchanged suffix; never bridge a reset or gap.
                 end = points[-1][2]
@@ -86,6 +98,8 @@ def detect_frozen_meters(db_path, devices, settings, now=None):
             if relay_state is False:
                 suspicion = False
                 reason = 'switch_off'
+            elif advancing and relay_state is True and not suspicion:
+                reason = 'changing_readings'
             results.append({'device_id': device['id'], 'label': device.get('label', device['id']),
                             'suspected_frozen': suspicion, 'reason': reason,
                             'switch_output': relay_state,

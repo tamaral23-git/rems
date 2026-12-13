@@ -16,7 +16,9 @@ def test_adaptive_meter(tmp_path):
                 at=(now-timedelta(minutes=minutes-i)).isoformat()
                 for metric,value in [('power_w',power),('energy_wh_counter',100+i*.1 if changing else 100),('switch_output',0 if off else 1)]:
                     db.execute('INSERT INTO samples(device_id,metric,value,observed_at) VALUES(?,?,?,?)',('p',metric,value,at))
-        return detect_frozen_meters(path,[device],cfg,now)[0]['suspected_frozen']
+        result=detect_frozen_meters(path,[device],cfg,now)[0]
+        if changing and not off and not gap: assert result['reason']=='changing_readings'
+        return result['suspected_frozen']
     assert not check(4.4,5)
     assert not check(4.4,6)
     assert check(4.4,7)

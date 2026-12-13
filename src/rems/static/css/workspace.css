@@ -5,3 +5,6 @@ header .workspace-topbar{display:flex;align-items:center;justify-content:flex-st
 header .workspace-topbar h1{flex:0 0 auto}
 header .workspace-topbar .tabs{flex:0 1 auto;min-width:0}
 header .workspace-subtitle{margin:0;width:100%}
+
+/* Independent reporting and verified relay state. */
+.resource-dot.warn{color:#fbbf24}.resource-dot.bad{color:#f87171}.resource-icon svg.relay-on,.resource-tile svg.relay-on{color:#60a5fa}.resource-icon svg.relay-off,.resource-tile svg.relay-off{color:#fff}.resource-icon svg.relay-unknown,.resource-tile svg.relay-unknown{color:#94a3b8;opacity:.65}

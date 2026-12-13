@@ -1,3 +1,4 @@
+from .observation_handlers import Handler, ObservationHandlers, project
 from .command_arbitration import reserve, ArbitrationBlocked
 from . import production_repository as measurements_repo
 import argparse
@@ -93,18 +94,25 @@ def init_db(path, repository='legacy'):
         db.execute('''CREATE TABLE IF NOT EXISTS annotations (
           id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, category TEXT NOT NULL, note TEXT NOT NULL)''')
 
-def collect_once(config, db_path, manager=None):
+def active_observation_handlers():
+    return ObservationHandlers((
+        Handler('shelly_plug_gen4', 'poll', read_device),
+        Handler('shelly_ht_gen3', 'poll', read_device),
+        Handler('frigidaire_cloud', 'cloud', read_frigidaire),
+    ))
+
+
+def collect_once(config, db_path, manager=None, handlers=None):
+    handlers = handlers if handlers is not None else active_observation_handlers()
     for device in config['devices']:
         if not device.get('enabled', False):
             continue
         now = utc_now()
         try:
             target = manager.collection_target(device) if manager else device
-            metrics = read_device(target)
+            metrics = handlers.invoke(device['type'], 'poll', target)
             with sqlite3.connect(db_path, timeout=15) as db:
-                measurements_repo.insert_many(db, [
-                    (device['id'], device['room'], metric, value, unit, now, now, device['type'], 'ok')
-                    for metric, value, unit in metrics])
+                measurements_repo.insert_many(db, project(device, metrics, now, device['type']))
                 db.execute('''INSERT INTO device_health VALUES (?,?,?,NULL)
                     ON CONFLICT(device_id) DO UPDATE SET last_attempt=excluded.last_attempt,
                     last_success=excluded.last_success,error=NULL''', (device['id'], now, now))
@@ -119,18 +127,17 @@ def collect_once(config, db_path, manager=None):
                     ON CONFLICT(device_id) DO UPDATE SET last_attempt=excluded.last_attempt,error=excluded.error''',
                     (device['id'], now, str(exc)[:250]))
 
-def collect_frigidaire_once(config, db_path):
+def collect_frigidaire_once(config, db_path, handlers=None):
+    handlers = handlers if handlers is not None else active_observation_handlers()
     device = config.get('frigidaire', {})
     if not device.get('enabled', False):
         return
     device_id = device['id']
     now = utc_now()
     try:
-        metrics, states = read_frigidaire(device)
+        metrics, states = handlers.invoke('frigidaire_cloud', 'cloud', device)
         with sqlite3.connect(db_path, timeout=15) as db:
-            measurements_repo.insert_many(db, [
-              (device_id, device['room'], metric, value, unit, now, now, 'frigidaire_cloud', 'ok')
-              for metric,value,unit in metrics])
+            measurements_repo.insert_many(db, project(device, metrics, now, 'frigidaire_cloud'))
             # Preserve first observation and subsequent cloud-reported state changes.
             # Never infer a transition from a failed poll or an omitted field.
             for key, value in states.items():
