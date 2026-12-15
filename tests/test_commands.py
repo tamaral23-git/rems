@@ -1,4 +1,3 @@
-import os
 import sqlite3
 import tempfile
 import unittest
@@ -17,18 +16,15 @@ class CommandTests(unittest.TestCase):
         init_db(self.db)
         self.device = {'id': 'lamp', 'label': 'Lamp', 'room': 'Living Room',
                        'type': 'shelly_plug_gen4', 'host': '192.168.1.145', 'enabled': True}
-        self.config = {'devices': [self.device],
+        self.config = {'commands_enabled': True, 'devices': [self.device],
                        'commands': {'manual_reboot_device_ids': ['lamp']}}
         self.client = create_app(self.config, self.db).test_client()
-        self.env = patch.dict(os.environ, {'REMS_COMMAND_TOKEN': 'test-secret'})
-        self.env.start()
         self.identity = patch('rems.app.IdentityService.verify', return_value=VerifiedTarget('lamp','shelly:hardware-id','shelly-test','192.168.1.146'))
         self.verify = self.identity.start()
         self.headers = {'Origin': 'http://localhost', 'Content-Type': 'application/json'}
 
     def tearDown(self):
         self.identity.stop()
-        self.env.stop()
         self.tmp.cleanup()
 
     def post(self, **kwargs):
@@ -67,9 +63,14 @@ class CommandTests(unittest.TestCase):
             reboot.assert_called_once()
             self.assertEqual(reboot.call_args.args[0]['host'], '192.168.1.146')
 
-    def test_disabled_without_server_token(self):
-        with patch.dict(os.environ, {'REMS_COMMAND_TOKEN': ''}):
+    def test_disabled_without_master_permission(self):
+        for value in (False, None, 'true', 1):
+            self.config['commands_enabled'] = value
             self.assertEqual(self.post().status_code, 403)
+            self.assertFalse(self.client.get('/api/commands').json['enabled'])
+        del self.config['commands_enabled']
+        self.assertEqual(self.post().status_code, 403)
+        self.verify.assert_not_called()
 
     def test_confirmation_required(self):
         response = self.client.post('/api/devices/lamp/reboot',
@@ -118,3 +119,18 @@ class CommandTests(unittest.TestCase):
             with self.assertRaises(ShellyError):
                 reboot_device(self.device)
             self.assertFalse(get.call_args.kwargs['allow_redirects'])
+
+    def test_schedule_requires_master_permission(self):
+        from rems.operational_contract import Action, ActionRequest, Outcome
+        from rems.operational_service import now
+        device = {**self.device, 'id': 'shelly-vornado-lv'}
+        config = {'devices': [device], 'authoritative_schedule': {'enabled': True, 'device_id': device['id']}}
+        app = create_app(config, self.db)
+        service = app.extensions['operational_service']
+        action = ActionRequest('test', device['id'], Action.SET_RELAY, now(), 'rems-schedule', 'test', relay_on=True)
+        assert service.execute(action).outcome is Outcome.BLOCKED
+        self.verify.assert_not_called()
+        config['commands_enabled'] = True
+        assert service.authorize(action, device)
+        config['authoritative_schedule']['enabled'] = False
+        assert not service.authorize(action, device)

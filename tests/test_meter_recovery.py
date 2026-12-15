@@ -11,7 +11,7 @@ def test_recovery(tmp_path):
     path=tmp_path/'test.db'
     with sqlite3.connect(path) as db:
         db.execute('CREATE TABLE samples(id INTEGER PRIMARY KEY,device_id TEXT,metric TEXT,value REAL,observed_at TEXT)')
-    config={'meter_recovery':{'enabled':True,'confirmation_seconds':300,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4'}]}
+    config={'commands_enabled':True,'meter_recovery':{'enabled':True,'confirmation_seconds':300,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4'}]}
     start=datetime.now(timezone.utc).replace(microsecond=0)
     calls=[]
     def tick(minutes, online=True):
@@ -31,7 +31,7 @@ def test_recovery(tmp_path):
 def test_immediate_recovery(tmp_path):
     path=tmp_path/'test.db'
     now=datetime.now(timezone.utc).replace(microsecond=0)
-    cfg={'meter_recovery':{'enabled':True,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4'}]}
+    cfg={'commands_enabled':True,'meter_recovery':{'enabled':True,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4'}]}
     calls=[]
     check_meter_recovery(cfg,path,{'state':'online','router_reachable':True,'wan_successes':3,'wan_attempts':3,'checked_at':now.isoformat()},identity_service=identity(),now=now,detect=lambda *a:[{'device_id':'p','suspected_frozen':True,'energy_wh':10}],read=lambda d:[('switch_output',1,'bool'),('power_w',4,'W'),('energy_wh_counter',10,'Wh')],reboot=lambda d:calls.append(d['id']))
     assert calls==['p']
@@ -39,7 +39,7 @@ def test_immediate_recovery(tmp_path):
 
 def test_identity_dispatch_guards(tmp_path):
     now=datetime.now(timezone.utc).replace(microsecond=0)
-    cfg={'meter_recovery':{'enabled':True,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4','host':'192.168.1.4'}]}
+    cfg={'commands_enabled':True,'meter_recovery':{'enabled':True,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4','host':'192.168.1.4'}]}
     network={'state':'online','router_reachable':True,'wan_successes':3,'wan_attempts':3,'checked_at':now.isoformat()}
     for mode in ('missing','mismatch','moved','valid'):
         reads=[]; calls=[]; checks=[]
@@ -59,3 +59,13 @@ def test_identity_dispatch_guards(tmp_path):
         else:
             assert not calls and row['outcome']=='identity_blocked' and row['attempted_at'] is None
             assert len(reads)==(1 if mode=='moved' else 0)
+
+
+def test_master_disabled_blocks_meter_recovery(tmp_path):
+    path = tmp_path/'master.db'
+    now = datetime.now(timezone.utc)
+    config = {'meter_recovery':{'enabled':True,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4'}]}
+    calls = []
+    check_meter_recovery(config,path,{'state':'online','router_reachable':True,'wan_successes':3,'wan_attempts':3,'checked_at':now.isoformat()},identity_service=identity(),now=now,detect=lambda *a:[{'device_id':'p','suspected_frozen':True,'energy_wh':10}],read=lambda d:calls.append('read'),reboot=lambda d:calls.append('reboot'))
+    assert not calls
+    assert history(path)[0]['attempted_at'] is None

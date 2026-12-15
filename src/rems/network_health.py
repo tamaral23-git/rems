@@ -1,3 +1,4 @@
+from .command_policy import commands_enabled
 """Read-only LAN/WAN monitoring for REMS. Never sends power commands."""
 import socket
 import json
@@ -80,7 +81,7 @@ def check_once(config, db_path, *, router_probe=probe_router, wan_probe=probe_wa
     state = classify(router_ok, successes, len(targets))
     threshold = int(cfg.get('failure_threshold', 5))
     reserved_incident = None
-    enabled = bool(cfg.get('automatic_recovery_enabled', False))
+    enabled = commands_enabled(config) and bool(cfg.get('automatic_recovery_enabled', False))
     with sqlite3.connect(db_path, timeout=15) as db:
         db.execute('INSERT INTO network_checks(checked_at,router_reachable,wan_successes,wan_attempts,state) VALUES(?,?,?,?,?)',
                    (timestamp, int(router_ok), successes, len(targets), state))

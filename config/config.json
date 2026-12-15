@@ -266,5 +266,10 @@
         "optimize"
       ]
     }
-  }
+  },
+  "authoritative_schedule": {
+    "enabled": true,
+    "device_id": "shelly-vornado-lv"
+  },
+  "commands_enabled": true
 }

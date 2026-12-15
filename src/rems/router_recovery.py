@@ -1,3 +1,4 @@
+from .command_policy import commands_enabled
 """Opt-in, single-attempt router WAN recovery using a dedicated local Shelly plug."""
 from contextlib import nullcontext
 from .command_arbitration import reserve
@@ -27,6 +28,8 @@ def validate_recovery_config(config):
 
 def cycle_router_power(config, *, identity_service=None, arbitration_path=None, get=requests.get, post=requests.post):
     """Only invoke after a confirmed WAN incident is atomically reserved."""
+    if not commands_enabled(config):
+        raise RuntimeError('Device commands are disabled')
     validate_recovery_config(config)
     cfg = config['network_monitoring']
     if not cfg.get('automatic_recovery_enabled', False):
@@ -44,6 +47,8 @@ def cycle_router_power(config, *, identity_service=None, arbitration_path=None, 
     with reserve(arbitration_path, target) if arbitration_path is not None else nullcontext():
         if identity_service.verify(plug_id) != target:
             raise IdentityError('Router plug identity or endpoint changed before dispatch')
+        if not commands_enabled(config):
+            raise RuntimeError('Device commands are disabled')
         # Device-side timer restores power independently of REMS and Wi-Fi.
         detail = {'logical_id': plug_id, 'namespace': target.namespace,
                   'vendor_id': target.vendor_id, 'endpoint': target.endpoint}

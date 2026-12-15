@@ -14,7 +14,7 @@ from rems.router_recovery import cycle_router_power
 
 
 def cfg(enabled=True):
-    return {'devices': [{'id': 'router', 'type': 'shelly_plug_gen4', 'host': '192.168.1.145', 'enabled': True}],
+    return {'commands_enabled': True, 'devices': [{'id': 'router', 'type': 'shelly_plug_gen4', 'host': '192.168.1.145', 'enabled': True}],
             'network_monitoring': {'enabled': True, 'router_host': '192.168.1.1',
              'router_plug_device_id': 'router', 'automatic_recovery_enabled': enabled,
              'failure_threshold': 2, 'interval_seconds': 60,
@@ -138,3 +138,18 @@ def test_redirect_and_uncertain_acknowledgement():
         cycle_router_power(cfg(), identity_service=Identity(), get=lambda *a, **kw: Response(302, {}), post=forbidden)
     with pytest.raises(RouterCommandUncertain):
         cycle_router_power(cfg(), identity_service=Identity(), get=lambda *a, **kw: Response(200, {'output': True}), post=lambda *a, **kw: Response(302, {}))
+
+
+def test_master_disabled_blocks_router_recovery(tmp_path):
+    config = cfg()
+    del config['commands_enabled']
+    db = tmp_path / 'master.db'
+    init_network_db(db)
+    calls = []
+    for i in range(3):
+        result = check_once(config, db, router_probe=lambda _: True, wan_probe=lambda _: False,
+                            recovery_action=lambda _: calls.append(1), now=f't{i}')
+    assert not calls and not result['automatic_recovery_enabled']
+    assert result['state'] == 'wan_unreachable'
+    with pytest.raises(RuntimeError, match='disabled'):
+        cycle_router_power(config, identity_service=Identity(), get=lambda *a, **k: pytest.fail('unexpected RPC'))

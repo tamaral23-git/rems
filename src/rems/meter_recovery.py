@@ -1,3 +1,4 @@
+from .command_policy import commands_enabled
 """Persistent single-attempt recovery for confirmed frozen Gen4 meters."""
 from . import production_repository as measurements_repo
 import sqlite3
@@ -114,6 +115,8 @@ def check_meter_recovery(config, path, network, *, identity_service=None, now=No
             last = db.execute('SELECT MAX(attempted_at) FROM meter_recovery WHERE device_id=?',(did,)).fetchone()[0]
             if (not candidate and age(row['suspected_at']) < confirmation) or (last and age(last)<3600):
                 continue
+            if not commands_enabled(config):
+                continue
             # Fresh direct RPC must agree with the collector before reserving a reboot.
             try:
                 target = verified(did)
@@ -137,6 +140,10 @@ def check_meter_recovery(config, path, network, *, identity_service=None, now=No
                     dispatch = verified(did)
                     if dispatch != target:
                         raise IdentityError('Identity or endpoint changed since diagnostic read')
+                    if not commands_enabled(config):
+                        with sqlite3.connect(path) as db:
+                            db.execute("UPDATE meter_recovery SET attempted_at=NULL,outcome='authorization_blocked',detail='Device commands disabled' WHERE id=?", (reserved,))
+                        return
                     try:
                         reboot(diagnostic_device)
                         outcome, detail = 'command_sent', 'Shelly.Reboot accepted; awaiting diagnostic verification' if diagnostic else 'Shelly.Reboot accepted; awaiting energy advancement'

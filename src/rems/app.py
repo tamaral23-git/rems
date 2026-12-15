@@ -1,5 +1,8 @@
+from .command_policy import commands_enabled
 from .observation_handlers import Handler, ObservationHandlers, project
 from .command_arbitration import reserve, ArbitrationBlocked
+from .operational_service import OperationalService
+from .operational_contract import Action
 from . import production_repository as measurements_repo
 import argparse
 import json
@@ -192,6 +195,17 @@ def create_app(config, db_path):
     app.extensions["device_manager"] = manager
     identity_service = IdentityService(manager)
     app.extensions["device_identity"] = identity_service
+    def authorize_schedule_action(action, device):
+        policy = config.get('authoritative_schedule', {})
+        return (policy.get('enabled') is True and action.action is Action.SET_RELAY
+                and action.requester == 'rems-schedule'
+                and action.target_id == 'shelly-vornado-lv'
+                and policy.get('device_id') == action.target_id
+                and device.get('type') == 'shelly_plug_gen4'
+                and commands_enabled(config))
+    app.extensions['operational_service'] = OperationalService(
+        db_path, {d['id']: d for d in config['devices']}, identity_service, authorize_schedule_action)
+
 
     @app.get('/api/device-management')
     def device_inventory():
@@ -386,7 +400,7 @@ def create_app(config, db_path):
 
     @app.get('/api/meter-recovery')
     def meter_recovery_api():
-        return jsonify({'enabled': bool(config.get('meter_recovery', {}).get('enabled', False)), 'history': meter_recovery_history(db_path)})
+        return jsonify({'enabled': commands_enabled(config) and bool(config.get('meter_recovery', {}).get('enabled', False)), 'history': meter_recovery_history(db_path)})
 
     @app.get('/api/meter-health')
     def meter_health():
@@ -443,13 +457,13 @@ def create_app(config, db_path):
     @app.get('/api/commands')
     def commands_info():
         allowed = set(config.get('commands', {}).get('manual_reboot_device_ids', []))
-        return jsonify({'enabled': bool(os.environ.get('REMS_COMMAND_TOKEN')),
+        return jsonify({'enabled': commands_enabled(config),
                         'manual_reboot_device_ids': sorted(allowed),
                         'scheduled_reboot_enabled': False})
 
     @app.get('/api/command-audit')
     def command_audit():
-        # Audit metadata is read-only; never includes the command token.
+        # Audit metadata is read-only.
         with sqlite3.connect(db_path) as db:
             rows = db.execute('SELECT id,at,device_id,action,outcome,detail FROM command_audit ORDER BY id DESC LIMIT 30').fetchall()
         return jsonify([dict(zip(('id','at','device_id','action','outcome','detail'), row)) for row in rows])
@@ -458,7 +472,7 @@ def create_app(config, db_path):
     def manual_reboot(device_id):
         # Browser never handles command secrets. Commands are restricted to the
         # local machine by default; explicit trusted clients require configuration.
-        if not os.environ.get('REMS_COMMAND_TOKEN'):
+        if not commands_enabled(config):
             return jsonify({'error': 'Device commands are disabled'}), 403
         remote = request.remote_addr or ''
         trusted = config.get('commands', {}).get('trusted_client_ips', [])
@@ -505,6 +519,9 @@ def create_app(config, db_path):
                 with reserve(db_path, target):
                     if identity_service.verify(device_id) != target or target.logical_id != device_id:
                         raise IdentityError('Identity changed before dispatch')
+                    if not commands_enabled(config):
+                        set_recovery(audit_id, 'authorization_blocked', 'Device commands disabled before dispatch')
+                        return jsonify({'error':'Device commands are disabled', 'audit_id':audit_id}),403
                     verified_device = {**device, 'host':target.endpoint, 'expected_identity':target.vendor_id}
                     reboot_device(verified_device)
             except ArbitrationBlocked as exc:
@@ -564,7 +581,7 @@ def create_app(config, db_path):
         settings = config.get('network_monitoring', {})
         result['monitoring'] = {
             'enabled': bool(settings.get('enabled', False)),
-            'automatic_recovery_enabled': bool(settings.get('automatic_recovery_enabled', False)),
+            'automatic_recovery_enabled': commands_enabled(config) and bool(settings.get('automatic_recovery_enabled', False)),
             'interval_seconds': int(settings.get('interval_seconds', 60)),
             'failure_threshold': int(settings.get('failure_threshold', 5)),
         }
@@ -594,6 +611,11 @@ def main():
     init_delivery(db_path)
     stop=threading.Event()
     app=create_app(config,db_path)
+    policy = config.get('authoritative_schedule', {})
+    if policy.get('enabled') is True and policy.get('device_id') == 'shelly-vornado-lv':
+        from .authoritative_schedule import Schedule
+        schedule = Schedule(db_path, app.extensions['operational_service'])
+        threading.Thread(target=schedule.serve,args=(stop,),daemon=True,name='authoritative-schedule').start()
     def poll():
         while not stop.is_set():
             collect_once(config,db_path,app.extensions['device_manager'])

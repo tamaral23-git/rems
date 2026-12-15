@@ -9,7 +9,7 @@ from rems.meter_recovery import check_meter_recovery, history
 def test_diagnostic_recovery(tmp_path):
     now = datetime.now(timezone.utc)
     path = tmp_path/'test.db'
-    config = {'meter_recovery':{'enabled':True,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4'}]}
+    config = {'commands_enabled':True,'meter_recovery':{'enabled':True,'device_ids':['p']},'devices':[{'id':'p','enabled':True,'type':'shelly_plug_gen4'}]}
     bad = {'state':'warning','issues':['clock_offset','sync_timestamp_ahead','energy_timestamp_ahead'],'status_evidence':{'sys':{'uptime':500}}}
     good = {'state':'no_anomaly_detected','issues':[],'status_evidence':{'sys':{'uptime':30}}}
     calls=[]
