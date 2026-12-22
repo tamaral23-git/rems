@@ -4,6 +4,12 @@ from rems.storage_assessment import assess, compare
 from rems.production_cutover import cutover
 from test_production_cutover import setup
 
+@pytest.fixture(autouse=True)
+def isolate_storage_environment(monkeypatch):
+    # Assessment fixtures must never resolve an inherited production DB path.
+    monkeypatch.delenv("REMS_DB_PATH", raising=False)
+    monkeypatch.delenv("REMS_REPOSITORY", raising=False)
+
 @pytest.mark.parametrize('repo',['legacy','compact'])
 def test_assessment(tmp_path,repo):
     setup(tmp_path)

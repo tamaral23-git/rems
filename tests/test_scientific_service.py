@@ -60,3 +60,24 @@ def test_cleanup_only_known_files(tmp_path):
     assert a['total_bytes']==3 and a['deleted']==0 and (d/'synthetic.db').exists()
     (d/'synthetic.db').unlink(); (d/'synthetic.db').symlink_to(tmp_path/'data/scientific.db')
     assert service.cleanup_inventory(tmp_path)['candidates']==[]
+
+
+def test_metar_gap_policy(tmp_path, monkeypatch):
+    from datetime import datetime, timezone, timedelta
+    from rems.compact_schema import initialize
+    from rems.outdoor_environment import store
+    p=tmp_path/'raw.db'
+    with sqlite3.connect(p) as db: initialize(db)
+    now=datetime.now(timezone.utc)
+    store(p,[dict(icaoId='PGSN',obsTime=(now-timedelta(days=2)).timestamp(),temp=28,dewp=24,altim=1010,wspd=10,wdir=90,wgst=15)],now)
+    streams=service.inventory(p)
+    expected={s['stream'] for s in streams if s['supported']}
+    gaps=service.provider_gaps(p,{999:120000})
+    assert len(expected)==7
+    assert gaps=={999:120000,**{sid:5400000 for sid in expected}}
+    sid=min(expected)
+    assert service.provider_gaps(p,{sid:7200000})[sid]==7200000
+    result=run(p,tmp_path/'derived.db',origin='test',gaps=gaps,max_units=20,pause=0)
+    assert result['status']=='passed' and result['attempted']==7
+    monkeypatch.setattr(service,'inventory',lambda _: [dict(stream=123,device='other',room='outdoor',supported=True,metric='temperature_c',unit='C',source='metar')])
+    assert service.provider_gaps(p,{})=={}

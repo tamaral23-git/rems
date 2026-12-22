@@ -43,3 +43,19 @@ def test_uncertain_no_retry():
 def test_simulated():
     h=OperationalHandler('sim','sim:id',Action.REBOOT,lambda r,t:True)
     assert dispatch(OperationalHandlers([h]),req(),VerifiedTarget('fan','sim:id','x','sim'),'sim').outcome is Outcome.ACKNOWLEDGED
+
+
+def test_router_preflight_blocks_without_mutation():
+    class Off(Response):
+        def json(self): return {'output':False}
+    def forbidden(*a, **kw): pytest.fail('Unexpected mutation')
+    result=dispatch(OperationalHandlers(shelly_handlers(get=lambda *a,**kw:Off(),post=forbidden)),req(Action.TIMED_CYCLE,restore_after_seconds=15))
+    assert result.outcome is Outcome.BLOCKED
+
+
+def test_reboot_registry_adapter():
+    from rems.operational_service import dispatch_reboot
+    calls=[]
+    result=dispatch_reboot({'type':'shelly_plug_gen4','host':'old'},TARGET,1,'test',lambda device:calls.append(device))
+    assert result.outcome is Outcome.ACKNOWLEDGED
+    assert calls == [{'type':'shelly_plug_gen4','host':TARGET.endpoint,'expected_identity':TARGET.vendor_id}]

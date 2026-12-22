@@ -1,6 +1,7 @@
 """Authorized dispatch boundary; no scheduling or implicit retries."""
 from datetime import datetime, timezone
 import sqlite3
+from contextlib import contextmanager, nullcontext
 from .command_arbitration import reserve, ArbitrationBlocked
 from .device_identity import IdentityError
 from .operational_contract import Action, ActionEvidence, Outcome
@@ -10,6 +11,21 @@ from .adapters.shelly import read_device
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+class AuthorizationBlocked(RuntimeError):
+    pass
+
+
+@contextmanager
+def authorized_dispatch(path, identity, target, logical_id, authorize):
+    """Shared physical dispatch boundary; callers retain incident evidence."""
+    with reserve(path, target) if path is not None else nullcontext():
+        if target.logical_id != logical_id or identity.verify(logical_id) != target:
+            raise IdentityError('Identity changed before dispatch')
+        if not authorize():
+            raise AuthorizationBlocked('Authorization withdrawn')
+        yield
 
 
 class OperationalService:
@@ -45,11 +61,8 @@ class OperationalService:
             return evidence
         try:
             target = self.identity.verify(request.target_id)
-            with reserve(self.path, target):
-                if self.identity.verify(request.target_id) != target or target.logical_id != request.target_id:
-                    raise IdentityError('Identity changed before dispatch')
-                if not device.get('enabled') or not self.authorize(request, device):
-                    return finish(blocked('Authorization withdrawn'))
+            with authorized_dispatch(self.path, self.identity, target, request.target_id,
+                                     lambda: device.get('enabled') and self.authorize(request, device)):
                 evidence = self.handlers.dispatch(device['type'], request, target)
                 finish(evidence)
                 if request.action is not Action.SET_RELAY or evidence.outcome is Outcome.BLOCKED:
@@ -69,5 +82,13 @@ class OperationalService:
                 stamp = now()
                 return finish(ActionEvidence(request, Outcome.VERIFIED if bool(values[0]) == request.relay_on else Outcome.FAILED,
                     stamp, f'Observed relay={values[0]} (state compliance, not causal proof); requested={request.relay_on}; transport={evidence.outcome.value}', target.namespace, target.vendor_id, f'command_audit:{audit_id}:direct-relay:{stamp}'))
-        except (IdentityError, ArbitrationBlocked) as exc:
+        except (IdentityError, ArbitrationBlocked, AuthorizationBlocked) as exc:
             return finish(blocked(str(exc)))
+
+
+def dispatch_reboot(device, target, request_id, requester, reboot):
+    """Registry transport for already-authorized incident callers."""
+    from .operational_contract import ActionRequest
+    request = ActionRequest(str(request_id), target.logical_id, Action.REBOOT, now(), requester, 'Device recovery')
+    handlers = OperationalHandlers(shelly_handlers(reboot=lambda verified: reboot({**device, 'host':verified.endpoint, 'expected_identity':verified.vendor_id})))
+    return handlers.dispatch(device['type'], request, target)

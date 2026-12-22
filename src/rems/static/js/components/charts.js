@@ -20,7 +20,7 @@ function drawChart(id,series,rangeHours,options={}){
  ordered.forEach((samples,i)=>{
   let group=[];
   const flush=()=>{if(group.length>1)add('polyline',{points:group.map(x=>`${X(x.t).toFixed(1)},${Y(x.value).toFixed(1)}`).join(' '),fill:'none',stroke:colors[i],'stroke-width':2});else if(group.length===1)add('circle',{cx:X(group[0].t),cy:Y(group[0].value),r:3,fill:colors[i]});group=[]};
-  for(let j=0;j<samples.length;j++){if(j&&samples[j].t-samples[j-1].t>(options.gapMs??Math.max(30*60*1000,(xmax-xmin)/12)))flush();group.push(samples[j])}flush();
+  for(let j=0;j<samples.length;j++){if(j&&samples[j].t-samples[j-1].t>(series[i].gapMs??options.gapMs??Math.max(30*60*1000,(xmax-xmin)/12)))flush();group.push(samples[j])}flush();
  });
  // Pointer interaction uses actual recorded samples; no synthetic/interpolated values.
  const parent=svg.parentElement;parent.classList.add('chart-container');

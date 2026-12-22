@@ -1,7 +1,7 @@
 from .command_policy import commands_enabled
 from .observation_handlers import Handler, ObservationHandlers, project
-from .command_arbitration import reserve, ArbitrationBlocked
-from .operational_service import OperationalService
+from .command_arbitration import ArbitrationBlocked
+from .operational_service import OperationalService, authorized_dispatch, AuthorizationBlocked, dispatch_reboot
 from .operational_contract import Action
 from . import production_repository as measurements_repo
 import argparse
@@ -195,17 +195,96 @@ def create_app(config, db_path):
     app.extensions["device_manager"] = manager
     identity_service = IdentityService(manager)
     app.extensions["device_identity"] = identity_service
+    def schedule_ids():
+        policy = config.get('authoritative_schedule', {})
+        if policy.get('enabled') is not True or policy.get('device_id') != 'shelly-vornado-lv':
+            return ()
+        return tuple(d['id'] for d in config['devices'] if d['id'] in ('shelly-vornado-lv','shelly-vornado-br') and d.get('type') == 'shelly_plug_gen4')
     def authorize_schedule_action(action, device):
         policy = config.get('authoritative_schedule', {})
         return (policy.get('enabled') is True and action.action is Action.SET_RELAY
                 and action.requester == 'rems-schedule'
-                and action.target_id == 'shelly-vornado-lv'
-                and policy.get('device_id') == action.target_id
+                and action.target_id in schedule_ids()
                 and device.get('type') == 'shelly_plug_gen4'
                 and commands_enabled(config))
     app.extensions['operational_service'] = OperationalService(
         db_path, {d['id']: d for d in config['devices']}, identity_service, authorize_schedule_action)
 
+
+    from .authoritative_schedule import Schedule
+    schedules = {did: Schedule(db_path, app.extensions['operational_service'], device_id=did) for did in schedule_ids()}
+    app.extensions['schedules'] = schedules
+    if 'shelly-vornado-lv' in schedules:
+        app.extensions['schedule'] = schedules['shelly-vornado-lv']
+
+    @app.get('/api/authoritative-schedule')
+    def schedule_status():
+        schedule = schedules.get(request.args.get('device_id','shelly-vornado-lv'))
+        if schedule is None:
+            return jsonify({'enabled': False})
+        data = schedule.details()
+        data.update(enabled=True, device_id=schedule.device_id, activatable=commands_enabled(config) and data['anchor'] is None and data['outcome']=='not armed', recoverable=commands_enabled(config) and data['anchor'] is not None and data['outcome'] != 'manual suspension' and (data['suspended'] or data['outcome'] == 'deferred_arbitration'))
+        return jsonify(data)
+
+    @app.post('/api/authoritative-schedule/activate')
+    @app.post('/api/authoritative-schedule/configure')
+    def schedule_configure():
+        schedule = schedules.get(request.args.get('device_id','shelly-vornado-lv'))
+        remote = request.remote_addr or ''
+        try:
+            local = ipaddress.ip_address(remote).is_loopback
+        except ValueError:
+            local = False
+        if (schedule is None or schedule.device_id not in schedule_ids() or not commands_enabled(config) or
+                not (local or remote in config.get('commands', {}).get('trusted_client_ips', [])) or
+                request.headers.get('Origin') != request.host_url.rstrip('/') or not request.is_json):
+            return jsonify({'error': 'Schedule configuration not authorized'}), 403
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or set(data) != {'device_id','on_seconds','off_seconds','revision'} or data['device_id'] != schedule.device_id:
+            return jsonify({'error': 'Invalid schedule configuration'}), 400
+        try:
+            accepted = (schedule.activate if request.path.endswith('/activate') else schedule.configure)(data['on_seconds'],data['off_seconds'],data['revision'])
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+        if not accepted:
+            return jsonify({'error': 'Schedule changed or not ready; refresh and try again'}), 409
+        return jsonify(schedule.details()), 202
+
+    @app.post('/api/authoritative-schedule/override')
+    def schedule_override():
+        schedule = schedules.get(request.args.get('device_id','shelly-vornado-lv'))
+        remote = request.remote_addr or ''
+        try: local = ipaddress.ip_address(remote).is_loopback
+        except ValueError: local = False
+        if (schedule is None or schedule.device_id not in schedule_ids() or not commands_enabled(config) or
+                not (local or remote in config.get('commands', {}).get('trusted_client_ips', [])) or
+                request.headers.get('Origin') != request.host_url.rstrip('/') or not request.is_json):
+            return jsonify({'error':'Override not authorized'}),403
+        data=request.get_json(silent=True)
+        if not isinstance(data,dict) or set(data)!={'device_id','mode','desired','minutes'} or data['device_id']!=schedule.device_id:
+            return jsonify({'error':'Invalid override request'}),400
+        try: accepted=schedule.override(data['mode'],data['desired'],data['minutes'])
+        except ValueError as exc: return jsonify({'error':str(exc)}),400
+        if not accepted: return jsonify({'error':'Schedule not ready; check recovery status'}),409
+        return jsonify(schedule.details()),202
+
+    @app.post('/api/authoritative-schedule/recover')
+    def schedule_recover():
+        schedule = schedules.get(request.args.get('device_id','shelly-vornado-lv'))
+        remote = request.remote_addr or ''
+        try:
+            local = ipaddress.ip_address(remote).is_loopback
+        except ValueError:
+            local = False
+        if (schedule is None or schedule.device_id not in schedule_ids() or not commands_enabled(config) or
+                not (local or remote in config.get('commands', {}).get('trusted_client_ips', [])) or
+                request.headers.get('Origin') != request.host_url.rstrip('/') or not request.is_json):
+            return jsonify({'error': 'Schedule recovery not authorized'}), 403
+        if request.get_json(silent=True) != {'confirm': schedule.device_id}:
+            return jsonify({'error': 'Explicit device confirmation required'}), 400
+        if not schedule.recover():
+            return jsonify({'error': 'Schedule not eligible for recovery'}), 409
+        return jsonify({'status': 'recovery_requested'}), 202
 
     @app.get('/api/device-management')
     def device_inventory():
@@ -333,6 +412,15 @@ def create_app(config, db_path):
     @app.get('/api/environmental-analytics')
     def environmental_analytics_api():
         return jsonify(latest_environment(db_path, config))
+
+    @app.get('/api/outdoor-environment')
+    def outdoor_environment_api():
+        from .outdoor_environment import history
+        try:
+            hours=int(request.args.get("hours", "24"))
+            if not 1<=hours<=168: raise ValueError()
+        except ValueError: return jsonify({"error":"hours must be 1..168"}),400
+        return jsonify(history(db_path,hours))
 
     @app.get('/api/environmental-history')
     def environmental_history_api():
@@ -516,14 +604,15 @@ def create_app(config, db_path):
                 set_recovery(audit_id, 'identity_blocked', 'Physical identity could not be verified; no reboot sent')
                 return jsonify({'error':'Physical identity verification blocked; no reboot sent', 'audit_id':audit_id}),409
             try:
-                with reserve(db_path, target):
-                    if identity_service.verify(device_id) != target or target.logical_id != device_id:
-                        raise IdentityError('Identity changed before dispatch')
-                    if not commands_enabled(config):
-                        set_recovery(audit_id, 'authorization_blocked', 'Device commands disabled before dispatch')
-                        return jsonify({'error':'Device commands are disabled', 'audit_id':audit_id}),403
+                with authorized_dispatch(db_path, identity_service, target, device_id,
+                                         lambda: commands_enabled(config)):
                     verified_device = {**device, 'host':target.endpoint, 'expected_identity':target.vendor_id}
-                    reboot_device(verified_device)
+                    evidence = dispatch_reboot(device, target, audit_id, "manual_reboot", reboot_device)
+                    if evidence.outcome.value != "acknowledged_unverified":
+                        raise RuntimeError(evidence.detail)
+            except AuthorizationBlocked:
+                set_recovery(audit_id, 'authorization_blocked', 'Device commands disabled before dispatch')
+                return jsonify({'error':'Device commands are disabled', 'audit_id':audit_id}),403
             except ArbitrationBlocked as exc:
                 set_recovery(audit_id, 'arbitration_blocked', str(exc))
                 return jsonify({'error':str(exc), 'audit_id':audit_id}),429
@@ -611,11 +700,16 @@ def main():
     init_delivery(db_path)
     stop=threading.Event()
     app=create_app(config,db_path)
-    policy = config.get('authoritative_schedule', {})
-    if policy.get('enabled') is True and policy.get('device_id') == 'shelly-vornado-lv':
-        from .authoritative_schedule import Schedule
-        schedule = Schedule(db_path, app.extensions['operational_service'])
-        threading.Thread(target=schedule.serve,args=(stop,),daemon=True,name='authoritative-schedule').start()
+    for did, schedule in app.extensions['schedules'].items():
+        threading.Thread(target=schedule.serve,args=(stop,),daemon=True,name='authoritative-schedule-'+did).start()
+    if config.get("outdoor_environment", {}).get("enabled") is True:
+        from .outdoor_environment import collect
+        def poll_outdoor():
+            while not stop.is_set():
+                try: collect(db_path)
+                except Exception: LOG.exception("Outdoor collection failed")
+                stop.wait(300)
+        threading.Thread(target=poll_outdoor,daemon=True,name="outdoor-metar").start()
     def poll():
         while not stop.is_set():
             collect_once(config,db_path,app.extensions['device_manager'])

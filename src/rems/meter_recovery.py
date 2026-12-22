@@ -6,7 +6,8 @@ import json
 from .adapters.shelly_diagnostics import recovery_candidate
 from datetime import datetime, timezone
 from .device_identity import IdentityError
-from .command_arbitration import reserve, ArbitrationBlocked
+from .command_arbitration import ArbitrationBlocked
+from .operational_service import authorized_dispatch, AuthorizationBlocked, dispatch_reboot
 from .meter_health import detect_frozen_meters
 from .adapters.shelly import read_device, reboot_device
 
@@ -136,19 +137,19 @@ def check_meter_recovery(config, path, network, *, identity_service=None, now=No
             db.execute("UPDATE meter_recovery SET attempted_at=?,outcome='reserved',detail=? WHERE id=?",(stamp,identity_prefix(target)+('diagnostic:'+json.dumps(evidence) if diagnostic else 'Dispatch pending'),reserved))
         if reserved is not None:
             try:
-                with reserve(path, target):
-                    dispatch = verified(did)
-                    if dispatch != target:
-                        raise IdentityError('Identity or endpoint changed since diagnostic read')
-                    if not commands_enabled(config):
-                        with sqlite3.connect(path) as db:
-                            db.execute("UPDATE meter_recovery SET attempted_at=NULL,outcome='authorization_blocked',detail='Device commands disabled' WHERE id=?", (reserved,))
-                        return
+                with authorized_dispatch(path, identity_service, target, did,
+                                         lambda: commands_enabled(config)):
                     try:
-                        reboot(diagnostic_device)
+                        result = dispatch_reboot(devices[did], target, reserved, "meter_recovery", reboot)
+                        if result.outcome.value != "acknowledged_unverified":
+                            raise RuntimeError(result.detail)
                         outcome, detail = 'command_sent', 'Shelly.Reboot accepted; awaiting diagnostic verification' if diagnostic else 'Shelly.Reboot accepted; awaiting energy advancement'
                     except Exception as exc:
                         outcome, detail = 'command_uncertain', type(exc).__name__ + '; no automatic retry'
+            except AuthorizationBlocked:
+                with sqlite3.connect(path) as db:
+                    db.execute("UPDATE meter_recovery SET attempted_at=NULL,outcome='authorization_blocked',detail='Device commands disabled' WHERE id=?", (reserved,))
+                return
             except (IdentityError, ArbitrationBlocked) as exc:
                 with sqlite3.connect(path) as db:
                     db.execute("UPDATE meter_recovery SET attempted_at=NULL,outcome=?,detail=? WHERE id=?",('arbitration_blocked' if isinstance(exc, ArbitrationBlocked) else 'identity_blocked',str(exc),reserved))

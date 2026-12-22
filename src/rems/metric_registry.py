@@ -47,8 +47,12 @@ METRICS = MappingProxyType({m.name:m for m in (
     Metric('energy_wh_counter','Wh',Kind.COUNTER,('increment_wh','resets','reversals','covered_seconds'),0),
     Metric('switch_output','bool',Kind.STATE,DURATION+('duty_cycle',),0,1),
     Metric('target_humidity_pct','%',Kind.SETPOINT,DURATION,0,100),
+    Metric('dew_point_c','C',Kind.CONTINUOUS,STATS,-273.15),
+    Metric('absolute_humidity_g_m3','g/m3',Kind.CONTINUOUS,STATS,0),
+    Metric('altimeter_setting_hpa','hPa',Kind.CONTINUOUS,STATS,0),
+    Metric('wind_gust_mps','m/s',Kind.CONTINUOUS,STATS,0),
     Metric('pressure_hpa','hPa',Kind.CONTINUOUS,STATS,0,future=True),
-    Metric('wind_speed_mps','m/s',Kind.CONTINUOUS,STATS,0,future=True),
+    Metric('wind_speed_mps','m/s',Kind.CONTINUOUS,STATS,0),
     Metric('wind_direction_deg','deg',Kind.CIRCULAR,('circular_mean','resultant_length','count'),0,360,True,True),
     Metric('precipitation_interval_mm','mm',Kind.INTERVAL_TOTAL,('accumulation_mm','intensity_mm_per_hour','covered_seconds'),0,future=True),
 )})

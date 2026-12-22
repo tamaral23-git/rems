@@ -7,7 +7,7 @@ import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
-from .scientific_backfill import run, readonly, VERIFIED
+from .scientific_backfill import run, readonly, VERIFIED, inventory
 from .scientific_engine import writer_lock
 from .storage_assessment import assess, active
 
@@ -35,12 +35,30 @@ def assessment(root, integrity=False):
     return dict(raw=raw,scientific=result,retention=dict(enabled=False,authorized=False,reason='Raw deletion disabled; receipts are not deletion authorization'))
 
 
+# Explicit provider policy, resolved by stream identity rather than allocated ID.
+METAR_GAP_MS = 90 * 60 * 1000
+METAR_POLICY = {
+    ('temperature_c','C','metar'), ('dew_point_c','C','metar'),
+    ('altimeter_setting_hpa','hPa','metar'), ('wind_speed_mps','m/s','metar'),
+    ('wind_gust_mps','m/s','metar'), ('relative_humidity_pct','%','metar-derived'),
+    ('absolute_humidity_g_m3','g/m3','metar-derived'),
+}
+
+def provider_gaps(source, configured):
+    gaps = dict(configured)
+    for stream in inventory(source):
+        if (stream['device']=='outdoor-metar-pgsn' and stream['room']=='outdoor'
+            and stream['supported'] and (stream['metric'],stream['unit'],stream['source']) in METAR_POLICY):
+            gaps.setdefault(stream['stream'], METAR_GAP_MS)
+    return gaps
+
+
 def cycle(root,source,reconcile):
     root=Path(root)
     actual,repo=active(root)
     if repo!='compact' or actual!=Path(source).resolve(): raise ValueError('active compact source changed')
     gaps={int(k):v for k,v in json.loads((root/'config/scientific-gaps.json').read_text()).items()}
-    return run(source,root/'data/scientific.db',origin='rems-compact-v1',gaps=gaps,max_units=20,pause=.1,reconcile=reconcile,fingerprint=True)
+    return run(source,root/'data/scientific.db',origin='rems-compact-v1',gaps=provider_gaps(source,gaps),max_units=20,pause=.1,reconcile=reconcile,fingerprint=True)
 
 
 def serve(root,source,stop,interval=900,reconcile_interval=3600):

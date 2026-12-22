@@ -15,7 +15,7 @@ def test_diagnostic_recovery(tmp_path):
     calls=[]
     def tick(t, evidence, cached=bad):
         samples=MeterSamples([('switch_output',0,'bool'),('power_w',0,'W'),('energy_wh_counter',10,'Wh')]); samples.diagnostics=evidence
-        check_meter_recovery(config,path,{'state':'online','router_reachable':True,'wan_successes':3,'wan_attempts':3,'checked_at':t.isoformat()},identity_service=SimpleNamespace(verify=lambda did:VerifiedTarget(did,'shelly','test','192.168.1.5')),now=t,detect=lambda *a:[{'device_id':'p','suspected_frozen':False}],read=lambda d:samples,reboot=lambda d:calls.append(d),diagnostics=lambda did:cached)
+        check_meter_recovery(config,path,{'state':'online','router_reachable':True,'wan_successes':3,'wan_attempts':3,'checked_at':t.isoformat()},identity_service=SimpleNamespace(verify=lambda did:VerifiedTarget(did,'shelly:hardware-id','test','192.168.1.5')),now=t,detect=lambda *a:[{'device_id':'p','suspected_frozen':False}],read=lambda d:samples,reboot=lambda d:calls.append(d),diagnostics=lambda did:cached)
     tick(now,good)
     assert not calls
     tick(now,bad)

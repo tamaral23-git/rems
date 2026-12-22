@@ -6,6 +6,9 @@
     "usd_per_kwh": 0.53486,
     "monthly_bill_reference_usd": 0.0
   },
+  "outdoor_environment": {
+    "enabled": true
+    },
   "commands": {
     "manual_reboot_device_ids": [],
     "trusted_client_ips": [
