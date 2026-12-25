@@ -46,8 +46,8 @@ class OperationalService:
     def execute(self, request):
         """Caller supplies trusted policy, not a requester string as credentials."""
         device = self.devices.get(request.target_id)
-        def blocked(detail):
-            return ActionEvidence(request, Outcome.BLOCKED, now(), detail)
+        def blocked(detail, retry_at=None):
+            return ActionEvidence(request, Outcome.BLOCKED, now(), detail, retry_at=retry_at)
         if not device or not device.get('enabled') or not self.authorize(request, device):
             return blocked('Action not authorized')
         # Existing audit schema; persist intent before any possible dispatch.
@@ -83,7 +83,7 @@ class OperationalService:
                 return finish(ActionEvidence(request, Outcome.VERIFIED if bool(values[0]) == request.relay_on else Outcome.FAILED,
                     stamp, f'Observed relay={values[0]} (state compliance, not causal proof); requested={request.relay_on}; transport={evidence.outcome.value}', target.namespace, target.vendor_id, f'command_audit:{audit_id}:direct-relay:{stamp}'))
         except (IdentityError, ArbitrationBlocked, AuthorizationBlocked) as exc:
-            return finish(blocked(str(exc)))
+            return finish(blocked(str(exc), getattr(exc, "retry_at", None)))
 
 
 def dispatch_reboot(device, target, request_id, requester, reboot):

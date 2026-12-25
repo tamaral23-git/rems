@@ -68,6 +68,7 @@ class ActionEvidence:
     identity_namespace: str | None = None
     physical_id: str | None = None
     verification_reference: str | None = None
+    retry_at: float | None = None
 
     def __post_init__(self):
         if not isinstance(self.request, ActionRequest) or not isinstance(self.outcome, Outcome):

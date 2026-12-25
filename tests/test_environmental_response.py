@@ -17,6 +17,9 @@ def test_response_observed_rebound_and_variability(tmp_path):
     device=result['devices'][0]
     assert device['temperature']['status']=='observed'
     assert device['temperature']['range']==0.8
+    from rems.environmental_history import historical_environment
+    history=historical_environment(db,cfg,hours=2,aggregation_minutes=0,now=now)
+    assert device['trend_3h']==history['devices'][0]['trend_3h']
     assert device['rebound_candidates']
     assert device['rebound_candidates'][0]['interpretation']=='candidate_only_not_attributed_to_ac'
 
@@ -30,3 +33,4 @@ def test_response_api_validation_and_insufficient(tmp_path):
     payload=client.get('/api/environmental-response?hours=24').json
     assert payload['devices'][0]['temperature']['status']=='insufficient_data'
     assert payload['devices'][0]['rebound_candidates']==[]
+    assert payload['devices'][0]['trend_3h']['absolute_humidity_g_m3_per_h'] is None

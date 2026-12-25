@@ -223,7 +223,7 @@ def create_app(config, db_path):
         if schedule is None:
             return jsonify({'enabled': False})
         data = schedule.details()
-        data.update(enabled=True, device_id=schedule.device_id, activatable=commands_enabled(config) and data['anchor'] is None and data['outcome']=='not armed', recoverable=commands_enabled(config) and data['anchor'] is not None and data['outcome'] != 'manual suspension' and (data['suspended'] or data['outcome'] == 'deferred_arbitration'))
+        data.update(enabled=True, device_id=schedule.device_id, activatable=commands_enabled(config) and data['anchor'] is None and data['outcome']=='not armed', recoverable=commands_enabled(config) and data['anchor'] is not None and data['outcome'] != 'manual suspension' and data['suspended'], commands_authorized=commands_enabled(config))
         return jsonify(data)
 
     @app.post('/api/authoritative-schedule/activate')
@@ -285,6 +285,40 @@ def create_app(config, db_path):
         if not schedule.recover():
             return jsonify({'error': 'Schedule not eligible for recovery'}), 409
         return jsonify({'status': 'recovery_requested'}), 202
+
+    from .sensor_provisioning import SensorProvisioning, ProvisioningError
+    provisioning = SensorProvisioning(manager)
+    app.extensions['sensor_provisioning'] = provisioning
+
+    @app.get('/api/device-management/sensor-provisioning')
+    @app.post('/api/device-management/sensor-provisioning')
+    def sensor_provisioning():
+        remote=request.remote_addr or ''
+        try: local=ipaddress.ip_address(remote).is_loopback
+        except ValueError: local=False
+        if not (local or remote in config.get('commands', {}).get('trusted_client_ips', [])):
+            return jsonify({'error':'Device provisioning not authorized'}),403
+        did=request.args.get('device_id','')
+        if request.method=='GET':
+            try: return jsonify(provisioning.status(did))
+            except ProvisioningError as exc: return jsonify({'error':str(exc)}),400
+        if not commands_enabled(config) or request.headers.get('Origin')!=request.host_url.rstrip('/') or not request.is_json:
+            return jsonify({'error':'Device provisioning not authorized'}),403
+        body=request.get_json(silent=True)
+        if not isinstance(body,dict) or body.get('device_id')!=did:
+            return jsonify({'error':'Invalid provisioning request'}),400
+        if not provisioning.lock.acquire(blocking=False):
+            return jsonify({'error':'Another sensor operation is in progress'}),409
+        try:
+            if set(body)=={'device_id','action','host'} and body['action']=='inspect' and isinstance(body['host'],str):
+                return jsonify(provisioning.inspect(did,body['host']))
+            if set(body)=={'device_id','action','plan'} and body['action']=='apply' and isinstance(body['plan'],str):
+                return jsonify(provisioning.apply(did,body['plan']))
+            return jsonify({'error':'Invalid provisioning request'}),400
+        except ProvisioningError as exc:
+            return jsonify({'error':str(exc)}),400
+        finally:
+            provisioning.lock.release()
 
     @app.get('/api/device-management')
     def device_inventory():
@@ -408,6 +442,45 @@ def create_app(config, db_path):
                         'transitions':[dict(zip(('id','previous_value','new_value',
                           'observed_at','previous_observed_at','event_kind'), row))
                           for row in reversed(rows)]})
+
+    from .environmental_context import Registry, ContextError, ContextConflict
+    context_registry = Registry(db_path, config.get('timezone','Pacific/Saipan'),
+                                tuple(d['room'] for d in all_devices if d.get('room')))
+    app.extensions['environmental_context'] = context_registry
+
+    @app.get('/api/environmental-context')
+    @app.post('/api/environmental-context')
+    def environmental_context_api():
+        remote=request.remote_addr or ''
+        try: local=ipaddress.ip_address(remote).is_loopback
+        except ValueError: local=False
+        trusted=local or remote in config.get('commands',{}).get('trusted_client_ips',[])
+        if not trusted:
+            return jsonify({'error':'Context registry access not authorized'}),403
+        try:
+            if request.method=='GET':
+                if 'record_id' in request.args:
+                    return jsonify({'revisions':context_registry.revisions(request.args['record_id'])})
+                try: hours=int(request.args.get('hours','168'))
+                except ValueError: raise ContextError('hours must be 1..2160')
+                return jsonify(context_registry.query(hours))
+            # Scientific notes are not device commands; separate from commands_enabled.
+            if not request.is_json or request.headers.get('Origin')!=request.host_url.rstrip('/'):
+                return jsonify({'error':'Same-origin JSON required'}),403
+            data=request.get_json(silent=True)
+            if not isinstance(data,dict):
+                raise ContextError('Invalid context request')
+            if set(data)=={'action','record'} and data['action']=='create':
+                return jsonify(context_registry.put(data['record'])),201
+            if set(data)=={'action','record_id','revision','record'} and data['action']=='revise':
+                return jsonify(context_registry.put(data['record'],data['record_id'],data['revision'])),200
+            if set(data)=={'action','record_id','revision'} and data['action']=='withdraw':
+                return jsonify(context_registry.put(None,data['record_id'],data['revision'],void=True)),200
+            raise ContextError('Invalid context request')
+        except ContextConflict as exc:
+            return jsonify({'error':str(exc)}),409
+        except ContextError as exc:
+            return jsonify({'error':str(exc)}),400
 
     @app.get('/api/environmental-analytics')
     def environmental_analytics_api():

@@ -8,7 +8,9 @@ from pathlib import Path
 from contextlib import contextmanager
 
 class ArbitrationBlocked(RuntimeError):
-    pass
+    def __init__(self, message, retry_at=None):
+        super().__init__(message)
+        self.retry_at = retry_at
 
 @contextmanager
 def reserve(path, target, *, clock=time.time):
@@ -26,7 +28,7 @@ def reserve(path, target, *, clock=time.time):
             previous = db.execute('SELECT reserved_at FROM cooldown WHERE identity=?', (key,)).fetchone()
             now = clock()
             if previous and now - previous[0] < 300:
-                raise ArbitrationBlocked('Physical device five-minute cooldown active')
+                raise ArbitrationBlocked('Physical device five-minute cooldown active', previous[0] + 300)
             db.execute('INSERT OR REPLACE INTO cooldown VALUES (?,?)', (key, now))
         # Commit before verification/dispatch; even a crash or uncertain RPC retains cooldown.
         yield

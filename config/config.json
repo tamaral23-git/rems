@@ -8,7 +8,7 @@
   },
   "outdoor_environment": {
     "enabled": true
-    },
+  },
   "commands": {
     "manual_reboot_device_ids": [],
     "trusted_client_ips": [
@@ -70,7 +70,8 @@
   "mqtt": {
     "host": "127.0.0.1",
     "port": 1883,
-    "username": "rems_sensor"
+    "username": "rems_sensor",
+    "device_broker": "192.168.1.157:1883"
   },
   "frigidaire": {
     "id": "frigidaire-dehum-lv",

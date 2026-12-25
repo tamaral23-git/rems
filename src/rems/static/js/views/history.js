@@ -1,11 +1,10 @@
 import {localTime} from '../components/formatting.js';
 import {state} from '../core/state.js';
 import {drawChart} from '../components/charts.js';
-import {loadEnvironmentalResponse} from './environmental.js';
 const chartSeries=[{id:'temp',metric:'temperature_c',frigidaireMetric:'internal_temperature_c'},{id:'rh',metric:'relative_humidity_pct',frigidaireMetric:'internal_humidity_pct'}];
-let historyLoading=false;
+let historyLoading=false,reloadRequested=false;
 async function loadHistory(){
- if(historyLoading)return;
+ if(historyLoading){reloadRequested=true;return;}
  historyLoading=true;
  const msg=document.getElementById('history-message');msg.className='muted';msg.textContent='Loading history…';
  try{
@@ -38,11 +37,9 @@ async function loadHistory(){
   for(const [id,metric] of [['outdoor-delta-temp','temperature_c'],['outdoor-delta-ah','absolute_humidity_g_m3']]){
    drawChart(id,(analytics.indoor_minus_outdoor||[]).map(d=>({label:d.label+' − PGSN',gapMs:5400000,samples:d.samples.filter(p=>Number.isFinite(p[metric])).map(p=>({t:Date.parse(p.at),value:p[metric]}))})),Number(hours));
   }
-  document.getElementById('environment-trends').textContent=roomAnalytics.map(d=>d.label+': 3h moisture trend '+(d.trend_3h?.absolute_humidity_g_m3_per_h==null?'insufficient data':d.trend_3h.absolute_humidity_g_m3_per_h.toFixed(3)+' g/m³/h')).join(' · ');
-  await loadEnvironmentalResponse(hours);
   msg.textContent='Charts updated: '+localTime(Date.now())+' · PGSN: '+(outdoor?.state||'unavailable');
  }catch(e){msg.textContent='Could not load history: '+e.message;msg.className='history-error'}
- finally{historyLoading=false}
+ finally{historyLoading=false;if(reloadRequested){reloadRequested=false;if(!document.getElementById('tab-history').hidden)void loadHistory();}}
 }
 
 export {loadHistory,historyLoading};

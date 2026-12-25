@@ -1,11 +1,16 @@
 import {el,localTime} from '../components/formatting.js';
+import {loadRegistry} from './context.js';
+let responseSerial=0;
 async function loadEnvironmentalResponse(hours){
+ const serial=++responseSerial;
  const summary=document.getElementById('response-summary'),notes=document.getElementById('response-annotations'),msg=document.getElementById('response-message');
- summary.replaceChildren();notes.replaceChildren();msg.textContent='';
+ msg.className='muted';msg.textContent='Loading environmental response…';
  try{
   const r=await fetch('/api/environmental-response?hours='+encodeURIComponent(hours),{cache:'no-store'});
   if(!r.ok)throw Error('Response API HTTP '+r.status);
   const data=await r.json();
+  if(serial!==responseSerial)return;
+  summary.replaceChildren();notes.replaceChildren();
   for(const d of (data.devices||[]).filter(x=>x.source==='shelly_ht_gen3')){
    const card=el('section',undefined,'card');card.append(el('h2',d.label+' · '+d.room));
    const t=d.temperature||{},ah=d.absolute_humidity||{};
@@ -13,6 +18,8 @@ async function loadEnvironmentalResponse(hours){
    line('Temperature range',t.range==null?'Insufficient data':Number(t.range).toFixed(2)+' °C');
    line('Temperature MAD',t.median_absolute_deviation==null?'Insufficient data':Number(t.median_absolute_deviation).toFixed(2)+' °C');
    line('Absolute humidity range',ah.range==null?'Insufficient data':Number(ah.range).toFixed(2)+' g/m³');
+   const trend=d.trend_3h?.absolute_humidity_g_m3_per_h;
+   line('3h moisture trend',trend==null?'Insufficient data':Number(trend).toFixed(3)+' g/m³/h');
    const episodes=d.rebound_candidates||[];
    line('Candidate episodes',String(episodes.length));
    for(const e of episodes){
@@ -27,8 +34,13 @@ async function loadEnvironmentalResponse(hours){
    summary.append(card);
   }
   const annotations=data.event_annotations||[];
-  notes.textContent=annotations.length?annotations.length+' explicitly recorded environmental event annotation(s) in this window.':'No explicitly recorded environmental event annotations in this window.';
- }catch(e){msg.textContent='Could not load environmental response: '+e.message;msg.className='history-error'}
+  notes.textContent=annotations.length?annotations.length+' legacy environmental event annotation(s) in this window.':'No legacy environmental event annotations in this window.';
+  msg.textContent='Analysis updated: '+localTime(Date.now());
+ }catch(e){if(serial!==responseSerial)return;msg.textContent='Could not load environmental response: '+e.message;msg.className='history-error'}
 }
 
-export { loadEnvironmentalResponse };
+export async function loadAnalysis(){
+ const hours=document.getElementById('analysis-range').value;
+ await Promise.all([loadRegistry(),loadEnvironmentalResponse(hours)]);
+}
+export {loadEnvironmentalResponse};

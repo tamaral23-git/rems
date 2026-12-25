@@ -136,6 +136,7 @@ def environmental_response(db_path, config, hours=24, now=None):
                         'room':device['room'],'source':device['source'],
                         'temperature':_summarize(samples,'temperature_c'),
                         'absolute_humidity':_summarize(samples,'absolute_humidity_g_m3'),
+                        'trend_3h':device['trend_3h'],
                         'rebound_candidates':_rebound_candidates(samples) if device['source']=='shelly_ht_gen3' else []})
     return {'generated_at':now.isoformat(timespec='seconds'),'hours':hours,'devices':devices,'event_annotations':annotations,
             'method':'Observed quality-gated paired readings; descriptive variability and consolidated candidate temperature rebounds; no interpolation.',

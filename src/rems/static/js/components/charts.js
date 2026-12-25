@@ -2,6 +2,9 @@ import {el} from './formatting.js';
 const seriesColors=['#6bb9ff','#f6b86a','#8de0aa'];
 function drawChart(id,series,rangeHours,options={}){
  const svg=document.getElementById('chart-'+id),NS='http://www.w3.org/2000/svg';
+ svg.onpointermove=null;svg.onpointerleave=null;
+ const existingTip=svg.parentElement.querySelector('.chart-tooltip');
+ if(existingTip){existingTip.style.display='none';existingTip.replaceChildren();}
  svg.replaceChildren();svg.setAttribute('viewBox','0 0 850 240');
  const add=(tag,attrs,text)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(text!==undefined)e.textContent=text;svg.append(e);return e};
  const legend=document.getElementById('legend-'+id);legend.replaceChildren();

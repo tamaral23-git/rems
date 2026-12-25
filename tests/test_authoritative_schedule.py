@@ -155,3 +155,69 @@ def test_override_suspend_and_cooldown(tmp_path):
     t[0]+=300; service.result=Outcome.VERIFIED; s.tick(); assert not service.observed
     assert s.override('suspend'); t[0]+=7200; s.tick(); assert not service.observed and s.details()['suspended']
     assert s.override('resume'); s.tick(); assert service.observed
+
+
+def test_resume_records_verification_once_after_restart(tmp_path):
+    t=[10000]; service=RecoveryService(); path=tmp_path/'db'
+    s=Schedule(path,service,lambda:t[0]); s.resume(); s.tick()
+    assert s.override('override',False); s.tick()
+    assert s.override('resume')
+    assert s.details()['resume_pending']
+    s=Schedule(path,service,lambda:t[0]); s.tick(); s.tick()
+    d=s.details()
+    assert not d['resume_pending'] and d['next_transition']==13600
+    assert [(r[1],r[4]) for r in d['override_history']].count(('resume','verified'))==1
+    assert not s.override('resume')
+
+
+def test_override_cooldown_deadline_persists_and_no_repeated_dispatch(tmp_path):
+    t=[10000]; service=RecoveryService()
+    original=service.execute
+    def execute(request):
+        evidence=original(request); evidence.retry_at=10300
+        return evidence
+    service.execute=execute
+    path=tmp_path/'db'; s=Schedule(path,service,lambda:t[0]); s.resume(); s.tick()
+    assert s.override('override',False)
+    service.result=Outcome.BLOCKED; s.tick()
+    assert s.details()['retry_at']==10300
+    count=len(service.calls)
+    t[0]+=100; s=Schedule(path,service,lambda:t[0]); s.tick()
+    assert len(service.calls)==count
+    assert not s.recover()
+    t[0]=10300; service.result=Outcome.VERIFIED; s.tick()
+    assert s.details()['override']['outcome']=='verified'
+    assert s.details()['retry_at'] is None
+
+
+def test_expiry_audit_and_separate_device_override(tmp_path):
+    class Independent(RecoveryService):
+        def __init__(self):
+            super().__init__(); self.observed_by={}
+        def observe_relay(self,device):
+            return self.observed_by.get(device,False)
+        def execute(self,request):
+            self.calls.append(request); self.observed_by[request.target_id]=request.relay_on
+            return SimpleNamespace(outcome=Outcome.VERIFIED)
+    t=[10000]; service=Independent(); path=tmp_path/'db'
+    lv=Schedule(path,service,lambda:t[0]); br=Schedule(path,service,lambda:t[0],device_id='shelly-vornado-br')
+    lv.resume(); br.resume(); lv.tick(); br.tick()
+    assert lv.override('override',False,15); lv.tick(); br.tick()
+    assert lv.details()['override'] and not br.details()['override']
+    t[0]+=900; lv.tick(); br.tick()
+    assert lv.details()['next_transition']==br.details()['next_transition']==13600
+    assert ('resume','verified') in [(r[1],r[4]) for r in lv.details()['override_history']]
+    assert not br.details()['override_history']
+
+
+def test_long_override_can_reconcile_new_cooldown_and_unavailable_observation(tmp_path):
+    t=[10000]; service=RecoveryService(); s=Schedule(tmp_path/'db',service,lambda:t[0]); s.resume(); s.tick()
+    assert s.override('override',False); s.tick()
+    t[0]+=3600; service.observed=True; service.result=Outcome.BLOCKED; s.tick()
+    assert s.details()['override']['outcome']=='deferred'
+    t[0]+=300; service.result=Outcome.VERIFIED; s.tick()
+    assert s.details()['override']['outcome']=='verified'
+    t[0]+=30; service.observed=None; s.tick()
+    assert s.details()['override']['outcome']=='unavailable'
+    t[0]+=900; s.tick()
+    assert s.details()['override']['outcome']=='failed' and s.details()['suspended']
