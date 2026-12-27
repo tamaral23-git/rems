@@ -10,5 +10,5 @@ loadDM();setInterval(()=>{if(!document.getElementById('tab-overview').hidden||!d
 refresh();loadEnergy();setInterval(()=>{refresh();loadEnergy()},30000);
 // History is intentionally refreshed separately from status. Avoid re-rendering while inspecting a tooltip.
 setInterval(()=>{const tab=document.getElementById('tab-history');if(!tab.hidden&&!historyLoading&&!tab.querySelector('.chart-tooltip[style*="display: block"]'))loadHistory()},60000);
-setInterval(()=>{if(!document.getElementById('tab-analysis').hidden)loadAnalysis()},60000);
+setInterval(()=>{if(!document.getElementById('tab-analysis').hidden)loadAnalysis({automatic:true})},60000);
 }

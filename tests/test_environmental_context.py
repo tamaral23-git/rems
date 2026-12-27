@@ -110,7 +110,7 @@ def test_documented_import_without_external_files(registry):
     assert len(registry.query()['active'])==4
 
 @pytest.mark.parametrize('repo',['legacy','compact'])
-def test_api_authorization_and_measurement_isolation(tmp_path,repo):
+def test_retired_api_preserves_archive_and_measurements(tmp_path,repo):
     path=tmp_path/'db'
     if repo=='compact':
         from rems.compact_schema import initialize
@@ -119,19 +119,26 @@ def test_api_authorization_and_measurement_isolation(tmp_path,repo):
     config={'devices':[{'id':'sensor','label':'Sensor','room':'Bedroom','type':'shelly_ht_gen3','enabled':True}],
             'commands_enabled':False,'commands':{'trusted_client_ips':['10.0.2.1']},'timezone':'Pacific/Saipan'}
     app=create_app(config,path)
-    app.extensions['environmental_context'].clock=lambda:dt('2026-12-25T15:00:00+10:00')
     client=app.test_client(); url='/api/environmental-context'; headers={'Origin':'http://localhost'}
     data=dict(action='create',record=record())
-    assert client.post(url,json=data).status_code==403
-    assert client.post(url,json=data,headers={'Origin':'http://wrong'}).status_code==403
-    assert client.get(url,environ_overrides={'REMOTE_ADDR':'192.168.1.1'}).status_code==403
-    r=client.post(url,json=data,headers=headers,environ_overrides={'REMOTE_ADDR':'10.0.2.1'})
-    assert r.status_code==201
-    assert client.get(url).json['active'][0]['record_id']==r.json['record_id']
-    assert client.get(url+'?record_id='+r.json['record_id']).json['revisions'][0]['revision']==1
-    assert client.get(url+'?hours=0').status_code==400
+    assert 'environmental_context' not in app.extensions
+    assert client.get(url).status_code==410
+    assert client.post(url,json=data,headers=headers).status_code==410
+    with sqlite3.connect(path) as db:
+        assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='environmental_context'").fetchone()
+    # Simulate pre-existing archive with one historical revision.
+    registry=Registry(path,clock=lambda:dt('2026-12-25T15:00:00+10:00'))
+    archived=registry.put(record())
+    with sqlite3.connect(path) as db:
+        before=db.execute('SELECT * FROM environmental_context').fetchall()
+    for payload in (data,dict(action='revise',record_id=archived['record_id'],revision=1,record=record(value='Changed')),
+                    dict(action='withdraw',record_id=archived['record_id'],revision=1)):
+        assert client.post(url,json=payload,headers=headers,environ_overrides={'REMOTE_ADDR':'10.0.2.1'}).status_code==410
+    assert client.get(url+'?record_id='+archived['record_id']).status_code==410
     table='samples' if repo=='legacy' else 'observations'
-    with sqlite3.connect(path) as db:assert db.execute(f'SELECT count(*) FROM {table}').fetchone()[0]==0
+    with sqlite3.connect(path) as db:
+        assert db.execute('SELECT * FROM environmental_context').fetchall()==before
+        assert db.execute(f'SELECT count(*) FROM {table}').fetchone()[0]==0
 
 
 def test_withdrawn_remains_visible_in_audit_not_context(registry):
@@ -148,3 +155,23 @@ def test_approximate_successor_preserves_end_precision(registry):
     registry.put(record(value='Changed',start='2026-12-24T12:00:00',precision='approximate'))
     rows=registry.records_for_window(dt('2026-12-23T00:00:00+10:00'),dt('2026-12-25T00:00:00+10:00'))
     assert rows[0]['effective_end_precision']=='approximate'
+
+
+def test_retired_cli_blocks_import_and_reads_archive_without_writing(tmp_path,monkeypatch,capsys):
+    from rems.environmental_context import main
+    import json
+    path=tmp_path/'archive.db'
+    with sqlite3.connect(path) as db:
+        db.execute('CREATE TABLE preserved(id INTEGER)')
+    config=tmp_path/'config.json';config.write_text('{"devices":[]}')
+    base=['environmental_context','--db',str(path),'--config',str(config)]
+    monkeypatch.setattr('sys.argv',base+['import','nonexistent.json'])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code==2
+    monkeypatch.setattr('sys.argv',base+['status'])
+    main()
+    result=json.loads(capsys.readouterr().out)
+    assert result=={'status':'retired','records':[]}
+    with sqlite3.connect(path) as db:
+        assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='environmental_context'").fetchone()

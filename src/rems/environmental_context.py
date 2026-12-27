@@ -251,12 +251,12 @@ def main():
     p.add_argument('action',choices=('import','status'));p.add_argument('file',nargs='?')
     args=p.parse_args()
     if not Path(args.db).is_file(): p.error('Existing production database required')
-    config=json.loads(Path(args.config).read_text())
-    registry=Registry(args.db,config.get('timezone','Pacific/Saipan'),tuple(d['room'] for d in config['devices'] if d.get('room')))
     if args.action=='import':
-        if not args.file: p.error('Import file required')
-        print(json.dumps(registry.import_documented(json.loads(Path(args.file).read_text())),indent=2))
-    else:
-        print(json.dumps(registry.query(2160),indent=2,ensure_ascii=False))
+        p.error('Environmental context tracking is retired; historical records are preserved')
+    # Read-only archived status; no schema or new database is created.
+    with closing(sqlite3.connect(Path(args.db).resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        exists=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='environmental_context'").fetchone()
+        records=effective([r for r in current(db) if not r['voided']]) if exists else []
+    print(json.dumps({'status':'retired','records':records},indent=2,ensure_ascii=False))
 
 if __name__=='__main__': main()

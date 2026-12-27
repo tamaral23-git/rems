@@ -9,11 +9,11 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlencode
 from . import app, compact_repository, measurement_repository
-from . import energy, environmental_analytics, environmental_history, environmental_response, meter_health, reporting_health, meter_recovery
+from . import energy, environmental_analytics, environmental_history, meter_health, reporting_health, meter_recovery
 from .compact_migration import migrate
 
 MODULES = (app, energy, environmental_analytics, environmental_history, meter_health, reporting_health, meter_recovery)
-CLOCK_MODULES = MODULES + (environmental_response,)
+CLOCK_MODULES = MODULES
 
 def compare(source, config, *, production_dispatch=False):
     with tempfile.TemporaryDirectory(prefix='rems-api-equivalence-') as tmp:
@@ -34,7 +34,6 @@ def compare(source, config, *, production_dispatch=False):
         paths = [('/api/'+p, 200) for p in ('status','environmental-analytics','reporting-health','meter-health','meter-recovery','annotations','health-events','notification-decisions','telegram-deliveries','network-health','command-audit','health')]
         for hours in (1,24,168):
             paths += [(f'/api/environmental-history?hours={hours}&aggregation_minutes={a}',200) for a in (0,15)]
-            paths.append((f'/api/environmental-response?hours={hours}',200))
         paths += [(f'/api/energy?days={d}',200) for d in (1,7,31)]
         ids = {d['id'] for d in config['devices']}
         if config.get('frigidaire',{}).get('enabled'):
@@ -44,7 +43,7 @@ def compare(source, config, *, production_dispatch=False):
                 for hours in (1,24,168):
                     paths.append(('/api/history?'+urlencode(dict(device_id=device,metric=metric,hours=hours)),200))
         paths += [(f'/api/frigidaire-state-transitions?state_key={k}',200) for k in ('waterTankFull','applianceState','mode','fanSpeedSetting','filterState','upgradeState')]
-        paths += [('/api/history',400),('/api/energy?days=x',400),('/api/environmental-history?hours=0',400),('/api/environmental-response?hours=169',400)]
+        paths += [('/api/history',400),('/api/energy?days=x',400),('/api/environmental-history?hours=0',400),('/api/environmental-context',410),('/api/environmental-response',410)]
         def run(path, repo):
             with ExitStack() as stack:
                 if not production_dispatch:

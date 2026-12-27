@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from contextlib import closing
 from unittest.mock import patch
 from . import measurement_repository as legacy, compact_repository as compact
-from . import energy, environmental_analytics, environmental_history, environmental_response, meter_health, reporting_health
+from . import energy, environmental_analytics, environmental_history, meter_health, reporting_health
 from .compact_migration import migrate
 
 
@@ -37,7 +37,7 @@ def compare(source, config):
             for name,args in calls:
                 check(name+repr(args),getattr(legacy,name)(a,*args),getattr(compact,name)(b,*args))
         devices=config['devices']
-        analytics=[(energy,energy.energy_report,(devices,None)),(environmental_analytics,environmental_analytics.latest_environment,(config,)),(environmental_history,environmental_history.historical_environment,(config,)),(environmental_response,environmental_response.environmental_response,(config,)),(meter_health,meter_health.detect_frozen_meters,(devices,config.get('meter_monitoring',{}))),(reporting_health,reporting_health.reporting_health,(config,))]
+        analytics=[(energy,energy.energy_report,(devices,None)),(environmental_analytics,environmental_analytics.latest_environment,(config,)),(environmental_history,environmental_history.historical_environment,(config,)),(meter_health,meter_health.detect_frozen_meters,(devices,config.get('meter_monitoring',{}))),(reporting_health,reporting_health.reporting_health,(config,))]
         for module,fn,args in analytics:
             expected=fn(old,*args,now=now)
             with patch.object(module,'measurements_repo',compact,create=True), patch.object(environmental_history,'measurements_repo',compact):

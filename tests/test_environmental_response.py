@@ -24,13 +24,14 @@ def test_response_observed_rebound_and_variability(tmp_path):
     assert device['rebound_candidates'][0]['interpretation']=='candidate_only_not_attributed_to_ac'
 
 
-def test_response_api_validation_and_insufficient(tmp_path):
+def test_retired_response_api_never_calculates_episodes(tmp_path):
+    from unittest.mock import patch
     db=tmp_path/'r.db';init_db(db)
     cfg={'devices':[{'id':'lv','label':'Living','room':'Living Room','type':'shelly_ht_gen3'}]}
     client=create_app(cfg,db).test_client()
-    assert client.get('/api/environmental-response?hours=0').status_code==400
-    assert client.get('/api/environmental-response?hours=abc').status_code==400
-    payload=client.get('/api/environmental-response?hours=24').json
-    assert payload['devices'][0]['temperature']['status']=='insufficient_data'
-    assert payload['devices'][0]['rebound_candidates']==[]
-    assert payload['devices'][0]['trend_3h']['absolute_humidity_g_m3_per_h'] is None
+    with patch('rems.environmental_response.environmental_response',side_effect=AssertionError('retired')):
+        for hours in ('0','abc','24'):
+            result=client.get('/api/environmental-response?hours='+hours)
+            assert result.status_code==410
+            assert 'retired' in result.json['error']
+    assert client.get('/api/environmental-history?hours=24').status_code==200

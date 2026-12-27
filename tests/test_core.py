@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,8 +27,13 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(client.get('/api/health').status_code,200)
         self.assertEqual(client.get('/api/status').json['devices'][0]['metrics']['power_w']['value'],39.9)
         self.assertEqual(len(client.get('/api/history?device_id=plug&metric=power_w').json['samples']),1)
-        self.assertEqual(client.post('/api/annotations',json={'note':'Drain hose installed'}).status_code,201)
+        # Historical annotations remain readable, but new environmental notes are retired.
+        with sqlite3.connect(self.db) as db:
+            db.execute("INSERT INTO annotations(created_at,category,note) VALUES (?,?,?)",
+                       ('2026-11-21T00:00:00+00:00','note','Drain hose installed'))
+        self.assertEqual(client.post('/api/annotations',json={'note':'New context'}).status_code,410)
         self.assertEqual(len(client.get('/api/annotations').json),1)
+        self.assertEqual(client.get('/api/annotations').json[0]['note'],'Drain hose installed')
     def test_invalid_host(self):
         with self.assertRaises(ShellyError):read_device({**self.device,'host':'evil/x'})
 if __name__=='__main__':unittest.main()

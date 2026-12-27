@@ -1,4 +1,4 @@
-"""Keep observational charts independent of the analysis/context workspace."""
+"""Keep observational charts independent of the scientific analysis workspace."""
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -40,7 +40,7 @@ def test_history_and_analysis_have_separate_controls_and_panels():
     for ident in ('context-registry', 'context-form', 'context-summary',
                   'response-details', 'response-summary', 'analysis-range',
                   'analysis-refresh', 'context-range'):
-        assert layout.ids[ident] == 'tab-analysis'
+        assert ident not in layout.ids
     for ident in ('history-range', 'history-refresh', 'outdoor-overlay',
                   'chart-temp', 'chart-rh', 'chart-dew', 'chart-ah',
                   'chart-frig-temp', 'chart-frig-rh', 'chart-delta-ah',
@@ -60,6 +60,7 @@ def test_history_no_longer_fetches_or_renders_context():
     assert 'options.context' not in charts
     assert 'Recorded context' not in charts
     assert 'Nearby recorded events' not in charts
-    assert 'loadRegistry()' in analysis
-    assert 'loadEnvironmentalResponse(hours)' in analysis
+    assert 'loadRegistry' not in analysis + navigation
+    assert 'loadEnvironmentalResponse' not in analysis + navigation
+    assert 'loadScientificAnalysis(options)' in analysis
     assert "if(id==='analysis')loadAnalysis()" in navigation

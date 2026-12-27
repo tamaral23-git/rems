@@ -22,7 +22,6 @@ from .adapters.mqtt import MQTTCollector
 from .energy import energy_report
 from .environmental_analytics import latest_environment
 from .environmental_history import historical_environment
-from .environmental_response import environmental_response
 from .adapters.frigidaire import read_frigidaire, DIAGNOSTIC_KEY
 from .meter_health import detect_frozen_meters
 from .meter_recovery import check_meter_recovery, history as meter_recovery_history
@@ -423,6 +422,37 @@ def create_app(config, db_path):
         return jsonify({'generated_at':utc_now(), 'stale_after_seconds':stale_seconds,
                         'electricity':config.get('electricity',{}), 'frigidaire_poll_seconds':config.get('frigidaire',{}).get('poll_seconds',300), 'devices':result})
 
+    @app.get('/api/frigidaire-analysis')
+    @app.get('/api/frigidaire-analysis/runs')
+    def frigidaire_analysis_api():
+        # Only read precomputed snapshots. No raw scan or dispatch from HTTP.
+        from .frigidaire_analysis_service import cached
+        try:
+            hours=int(request.args.get('hours','24'))
+            page=request.path.endswith('/runs')
+            result=cached(db_path,config,hours,
+                offset=int(request.args.get('offset','0')) if page else None,
+                limit=int(request.args.get('limit','100')) if page else 100,
+                revision=request.args.get('revision') if page else None)
+        except (TypeError,ValueError):
+            return jsonify({'error':'hours must be 24, 168 or 672; valid offset and limit 1..200 required'}),400
+        return jsonify(result),409 if result.get('status')=='revision_changed' else 200
+
+    @app.get('/api/joint-analysis')
+    @app.get('/api/joint-analysis/runs')
+    def joint_analysis_api():
+        from .joint_analysis_service import cached
+        try:
+            hours=int(request.args.get('hours','24'))
+            page=request.path.endswith('/runs')
+            result=cached(db_path,config,hours,
+                offset=int(request.args.get('offset','0')) if page else None,
+                limit=int(request.args.get('limit','100')) if page else 100,
+                revision=request.args.get('revision') if page else None)
+        except (TypeError,ValueError):
+            return jsonify({'error':'hours must be 24, 168 or 672; valid offset and limit 1..200 required'}),400
+        return jsonify(result),409 if result.get('status')=='revision_changed' else 200
+
     @app.get('/api/frigidaire-state-transitions')
     def frigidaire_state_transitions_api():
         device = config.get('frigidaire', {})
@@ -443,44 +473,12 @@ def create_app(config, db_path):
                           'observed_at','previous_observed_at','event_kind'), row))
                           for row in reversed(rows)]})
 
-    from .environmental_context import Registry, ContextError, ContextConflict
-    context_registry = Registry(db_path, config.get('timezone','Pacific/Saipan'),
-                                tuple(d['room'] for d in all_devices if d.get('room')))
-    app.extensions['environmental_context'] = context_registry
-
     @app.get('/api/environmental-context')
     @app.post('/api/environmental-context')
     def environmental_context_api():
-        remote=request.remote_addr or ''
-        try: local=ipaddress.ip_address(remote).is_loopback
-        except ValueError: local=False
-        trusted=local or remote in config.get('commands',{}).get('trusted_client_ips',[])
-        if not trusted:
-            return jsonify({'error':'Context registry access not authorized'}),403
-        try:
-            if request.method=='GET':
-                if 'record_id' in request.args:
-                    return jsonify({'revisions':context_registry.revisions(request.args['record_id'])})
-                try: hours=int(request.args.get('hours','168'))
-                except ValueError: raise ContextError('hours must be 1..2160')
-                return jsonify(context_registry.query(hours))
-            # Scientific notes are not device commands; separate from commands_enabled.
-            if not request.is_json or request.headers.get('Origin')!=request.host_url.rstrip('/'):
-                return jsonify({'error':'Same-origin JSON required'}),403
-            data=request.get_json(silent=True)
-            if not isinstance(data,dict):
-                raise ContextError('Invalid context request')
-            if set(data)=={'action','record'} and data['action']=='create':
-                return jsonify(context_registry.put(data['record'])),201
-            if set(data)=={'action','record_id','revision','record'} and data['action']=='revise':
-                return jsonify(context_registry.put(data['record'],data['record_id'],data['revision'])),200
-            if set(data)=={'action','record_id','revision'} and data['action']=='withdraw':
-                return jsonify(context_registry.put(None,data['record_id'],data['revision'],void=True)),200
-            raise ContextError('Invalid context request')
-        except ContextConflict as exc:
-            return jsonify({'error':str(exc)}),409
-        except ContextError as exc:
-            return jsonify({'error':str(exc)}),400
+        # Retired from operational tracking. Do not create/query/update the
+        # historical registry, even for callers with a cached old dashboard.
+        return jsonify({'error':'Environmental context tracking has been retired'}),410
 
     @app.get('/api/environmental-analytics')
     def environmental_analytics_api():
@@ -508,13 +506,8 @@ def create_app(config, db_path):
 
     @app.get('/api/environmental-response')
     def environmental_response_api():
-        try:
-            hours = int(request.args.get('hours', '24'))
-            if not 1 <= hours <= 168:
-                raise ValueError('out of range')
-        except (ValueError, TypeError):
-            return jsonify({'error': 'hours must be 1..168'}), 400
-        return jsonify(environmental_response(db_path, config, hours))
+        # Old on-demand episode calculation is retired in production.
+        return jsonify({'error':'Legacy environmental response analysis has been retired'}),410
 
     @app.get('/api/history')
     def history():
@@ -726,16 +719,7 @@ def create_app(config, db_path):
 
     @app.post('/api/annotations')
     def add_annotation():
-        # Bind to localhost only. Before remote access, add authentication and CSRF protection.
-        payload = request.get_json(silent=True) or {}
-        category = str(payload.get('category','note')).strip()[:40]
-        note = str(payload.get('note','')).strip()[:500]
-        if not note:
-            return jsonify({'error':'note is required'}),400
-        with sqlite3.connect(db_path) as db:
-            db.execute('INSERT INTO annotations(created_at,category,note) VALUES(?,?,?)',
-                       (utc_now(),category,note))
-        return jsonify({'ok':True}),201
+        return jsonify({'error':'Legacy environmental annotations are archived'}),410
 
     @app.get('/api/network-health')
     def network_health_api():
@@ -851,6 +835,14 @@ def main():
     if args.repository == 'compact' and os.getenv('REMS_SCIENTIFIC_ENABLED','true').lower() == 'true':
         from .scientific_service import serve
         threading.Thread(target=serve,args=(BASE,db_path,stop),daemon=True,name='scientific-processing').start()
+        from .frigidaire_analysis_service import enabled, serve as serve_frigidaire_analysis
+        if enabled(config) and config.get('frigidaire',{}).get('enabled'):
+            threading.Thread(target=serve_frigidaire_analysis,args=(db_path,config,stop),
+                             daemon=True,name='frigidaire-analysis').start()
+        from .joint_analysis_service import enabled as joint_enabled, serve as serve_joint_analysis
+        if joint_enabled(config) and config.get('frigidaire',{}).get('enabled'):
+            threading.Thread(target=serve_joint_analysis,args=(db_path,config,stop),
+                             daemon=True,name='joint-analysis').start()
     # localhost only; VPN/secure proxy design is a later milestone
     threading.Thread(target=app.extensions['device_manager'].refresh_known,args=(stop,),daemon=True,name='device-discovery').start()
     app.run(host='0.0.0.0',port=args.port,debug=False,use_reloader=False)
