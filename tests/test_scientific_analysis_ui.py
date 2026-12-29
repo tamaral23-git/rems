@@ -13,13 +13,18 @@ def test_scientific_workspace_is_isolated_from_existing_tabs():
     layout = DashboardLayout()
     layout.feed((STATIC / "index.html").read_text())
     for name in (
-        "science-hours", "science-refresh", "science-joint-status", "science-frig-status",
-        "science-baseline", "science-combined", "science-equipment", "science-comparison",
+        "science-hours", "science-warnings", "science-combined", "science-equipment", "science-comparison",
         "science-runs-panel", "science-quality", "science-run-drawer",
         "science-run-source", "science-comparison-mode", "science-cycle-mode",
     ):
         assert layout.ids[name] == "tab-analysis"
     assert layout.tabs["analysis"] == "false"
+    for name in ("baseline-hours", "science-baseline", "science-baseline-drawer",
+                 "outdoor-conditions", "outdoor-temp", "outdoor-rh", "outdoor-ah"):
+        assert layout.ids[name] == "tab-overview"
+    assert "science-refresh" not in layout.ids
+    assert "science-joint-status" not in layout.ids
+    assert "science-frig-status" not in layout.ids
     assert "context-registry" not in layout.ids
     assert "response-details" not in layout.ids
 
@@ -92,9 +97,10 @@ def test_baseline_permanent_at_top_and_every_analysis_disclosure_closed():
     layout = AnalysisSections()
     layout.feed((STATIC / "index.html").read_text())
     sections = {attrs["id"]: (tag, attrs) for tag, attrs in layout.sections}
-    assert sections["science-baseline"][0] == "section"
-    assert sections["science-baseline"][1]["aria-labelledby"] == "science-baseline-heading"
-    assert list(sections).index("science-baseline") < list(sections).index("science-combined")
+    assert "science-baseline" not in sections
+    html = (STATIC / "index.html").read_text()
+    assert html.index('id="zone-summaries"') < html.index('id="outdoor-conditions"') < html.index('id="science-baseline"') < html.index('id="zone-panels"')
+    assert '<section class="panel science-panel" id="science-baseline" aria-labelledby="science-baseline-heading">' in html
     assert len(layout.disclosures) >= 5
     assert all("open" not in attrs for attrs in layout.disclosures)
 
@@ -155,3 +161,148 @@ def test_baseline_tooltips_and_drawer_keep_separate_scientific_semantics():
     assert "fetch(" not in tips + drawer
     assert "drawer.showModal()" in script
     assert "if($('science-baseline-drawer').open)renderBaselineDrawer();" in script
+
+
+def test_overview_and_analysis_have_independent_read_only_snapshot_lifecycles():
+    script = (STATIC / "js/views/scientific-analysis.js").read_text()
+    refresh = (STATIC / "js/core/refresh.js").read_text()
+    outdoor = (STATIC / "js/views/outdoor-overview.js").read_text()
+    assert "let baselineState={},baselineHours=24" in script
+    assert "selectedHours=24" in script
+    assert "readJoint(requested" in script
+    assert "if(generation!==baselineEpoch)return" in script
+    assert "if(entry?.pending)return entry.pending" in script
+    assert "if($('tab-overview').hidden||document.hidden)return" in script
+    assert "loadOverviewBaseline({automatic:true})" in refresh
+    assert "loadOutdoorOverview({automatic:true})" in refresh
+    assert "/api/outdoor-environment?hours=24" in outdoor
+    assert "last.latest_observation" in outdoor
+    assert "age>5400" in outdoor
+    assert "baseline" not in outdoor
+    assert "method:" not in outdoor
+    assert "renderWarnings()" in script
+    assert "p.hidden=!p.childElementCount" in script
+    assert "Observation window" in script and "Generated" in script
+
+
+def test_outdoor_card_reuses_operational_hover_popup():
+    outdoor = (STATIC / "js/views/outdoor-overview.js").read_text()
+    workspace = (STATIC / "js/views/workspace.js").read_text()
+    html = (STATIC / "index.html").read_text()
+    assert "import {probe,hideProbe} from './workspace.js'" in outdoor
+    assert "probe(anchor,'Outdoor Conditions · PGSN',outdoorProbeRows())" in outdoor
+    assert "card.addEventListener('pointerenter',show)" in outdoor
+    assert "card.addEventListener('pointerleave',hideProbe)" in outdoor
+    assert "card.addEventListener('focus',show)" in outdoor
+    assert "card.addEventListener('blur',hideProbe)" in outdoor
+    assert ".title=" not in outdoor
+    assert "export function probe(e,label,values)" in workspace
+    assert "export function hideProbe()" in workspace
+    assert 'id="outdoor-conditions" class="zone-card outdoor-zone" aria-labelledby="outdoor-heading" tabindex="0"' in html
+    assert "['Wind gust',value(sample?.wind_gust_mps,1,'m/s')]" in outdoor
+
+
+def test_behavior_uses_cached_joint_report_and_stays_in_analysis():
+    from test_analysis_ui_layout import DashboardLayout
+    layout = DashboardLayout()
+    html = (STATIC / "index.html").read_text()
+    layout.feed(html)
+    for name in ("science-behavior", "science-response-summary", "science-response-content",
+                 "science-response-drawer", "science-response-change-hours",
+                 "science-behavior-open", "science-response-today-values",
+                 "science-room-living_room", "science-room-bedroom",
+                 "science-room-tip-living_room", "science-room-tip-bedroom"):
+        assert layout.ids[name] == "tab-analysis"
+    assert '<section id="science-behavior"' in html
+    assert html.index('id="science-behavior"') < html.index('id="science-combined"')
+    assert 'id="science-response-room"' not in html
+    script = (STATIC / "js/views/scientific-analysis.js").read_text()
+    behavior = script.split("// E4.3 environmental card",1)[1].split("function renderSource",1)[0]
+    assert "sourceState.joint.report?.environmental_response" in behavior
+    assert "fetch(" not in behavior
+    assert "Candidate response shift" in behavior
+    assert "No qualifying shift detected" in behavior
+    assert "not" in behavior and "causality" in behavior
+
+
+def test_room_cards_are_accessible_and_change_period_is_independent():
+    from html.parser import HTMLParser
+    class IDs(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.elements = {}
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if "id" in attrs:
+                self.elements[attrs["id"]] = tag, attrs
+    layout = IDs()
+    html = (STATIC / "index.html").read_text()
+    layout.feed(html)
+    for role in ("living_room", "bedroom"):
+        tag, card = layout.elements["science-room-" + role]
+        assert tag == "button" and card["aria-haspopup"] == "dialog"
+        assert card["aria-controls"] == "science-response-drawer"
+        tag, tip = layout.elements[card["aria-describedby"]]
+        assert tip["role"] == "tooltip" and "hidden" in tip
+    tag, drawer = layout.elements["science-response-drawer"]
+    assert tag == "dialog" and "open" not in drawer
+    assert drawer["aria-labelledby"] == "science-response-title"
+    script = (STATIC / "js/views/scientific-analysis.js").read_text()
+    change = script.split("async function loadResponseChange(",1)[1].split("function renderResponseDetails",1)[0]
+    assert "readJoint(requested)" in change
+    assert "generation!==changeEpoch" in change
+    assert "requested===selectedHours&&sourceState.joint.report" in change
+    assert "selectedHours=" not in change
+    assert "changeHours=selectedHours===672?672:168" in script
+    assert "previouslyOpen.has" in script
+
+
+def test_environment_card_today_and_room_details_are_separate():
+    html = (STATIC / "index.html").read_text()
+    script = (STATIC / "js/views/scientific-analysis.js").read_text()
+    assert 'id="science-behavior-open"' in html
+    assert 'class="science-room-icon resource-icon"' in html
+    assert "Today's environmental response comparison" in html
+    daily = script.split("function renderDailyResponseCard()",1)[1].split("function renderBehavior()",1)[0]
+    assert ".find(x=>x.date===today)" in daily
+    assert "responseDayKey()" in daily
+    assert "No qualifying observations today" in daily
+    assert "timeZone:'Pacific/Saipan'" in script
+    tooltip = script.split("function renderResponseTip(",1)[1].split("function showResponseTip(",1)[0]
+    assert "responseRows(r).slice(0,3)" in tooltip
+    drawer = script.split("function renderResponseDetails()",1)[1].split("function renderEnvironmentResponse(",1)[0]
+    assert "detail.hidden=Boolean(responseRole)" in drawer
+    assert "if(!responseRole){renderEnvironmentResponse(detail);return}" in drawer
+    assert "Recovery performance" not in drawer
+    env = script.split("function renderEnvironmentResponse(",1)[1].split("function openResponseDrawer(",1)[0]
+    for label in ("Recovery performance", "Recent observed episodes", "Response by measured operation", "Daily response comparison"):
+        assert f"sub(detail,'{label}')" in env
+    assert "sub(recovery," not in env
+    assert "rooms.flatMap" in env and "must not be summed" in env
+    assert "if(role)loadResponseChange()" in script
+    assert "focus({preventScroll:true});drawer.scrollTop=0" in script
+
+
+def test_environment_card_has_two_median_values_per_room_and_full_hover():
+    html = (STATIC / "index.html").read_text()
+    script = (STATIC / "js/views/scientific-analysis.js").read_text()
+    card = html.split('<section id="science-behavior"',1)[1].split('<dialog id="science-response-drawer"',1)[0]
+    assert card.count('class="science-today-reading"') == 4
+    assert 'science-room-arrow' not in card
+    css = (STATIC / "css/analysis.css").read_text()
+    columns = css.split(".science-today-columns{",1)[1].split("}",1)[0]
+    assert "border-top:1px solid #405268" in columns
+    assert "padding-top:10px" in columns
+    assert card.count('class="science-today-room"') == 2
+    assert 'aria-describedby="science-today-tip"' in card
+    assert 'id="science-today-tip" class="science-room-tip" role="tooltip" hidden' in card
+    for role in ("living_room","bedroom"):
+        assert f'id="science-today-temp-{role}"' in card
+        assert f'id="science-today-ah-{role}"' in card
+        assert f'data-response-room="{role}"' in card
+    daily = script.split("function renderDailyResponseCard()",1)[1].split("function renderBehavior()",1)[0]
+    assert "signed(rows[i]?.median_temperature_rate_c_h,'°C/h')" in daily
+    assert "signed(rows[i]?.median_moisture_rate_g_m3_h,'g/m³/h')" in daily
+    assert "Qualified windows" in daily and "Low variation" in daily
+    assert "showDailyResponseTip" in script
+    assert "if(RESPONSE_ROOMS.includes(role))showResponseTip(role,e);else showDailyResponseTip(e)" in script

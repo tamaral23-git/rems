@@ -22,8 +22,9 @@ from .frigidaire_analysis import (
 )
 from .production_repository import validate
 from .environmental_analytics import psychrometrics
+from .response_characterization import characterize
 
-VERSION='joint-analysis-v1'
+VERSION='joint-analysis-v2'
 MAX_ROWS=650000
 MAX_HISTORY=10000
 FAN_ON_W=2.0
@@ -638,6 +639,8 @@ def analyze(db_path,config,hours=24,*,end_ms=None,row_limit=MAX_ROWS):
     starts=[a for a,b in mapping_periods if a is not None];ends=[b for a,b in mapping_periods if b is not None]
     bounds=(max(starts) if starts else None,min(ends) if ends else None)
     combined=combine(series,env,start,end,ZoneInfo(spec['timezone']),spec['baseline'],rate,by_role['frigidaire'],bounds)
+    response_tic=time.monotonic()
+    response,response_detail=characterize(env,lambda:overlap(series),start,end,spec['baseline'],baseline_point,ZoneInfo(spec['timezone']),bounds,rate)
     observed=combined['total']['observed_hours']
     cov={'observed_hours':observed,'coverage_pct':100*observed/(end-start)*HOUR,
          'unavailable_hours':(end-start)/HOUR-observed,'outside_declared_mapping_hours':combined['total']['outside_declared_mapping_hours'],'gap_count':len(all_gaps),'gaps':sorted(all_gaps,key=lambda x:(x['start_ms'],x['role']))}
@@ -645,9 +648,9 @@ def analyze(db_path,config,hours=24,*,end_ms=None,row_limit=MAX_ROWS):
     return {'version':VERSION,'authority':'read_only_observational','status':'observed' if observed else 'insufficient_data',
             'hours':hours,'start_ms':start,'end_ms':end,'start_at':stamp(start),'end_at':stamp(end),
             'generated_at_ms':millis(datetime.now(timezone.utc)),'policy':spec,'coverage':cov,
-            'meters':meters,'combined':combined,'runs':sorted(runs,key=lambda r:(r['start_ms'],r['role'],r['run_id'])),
+            'meters':meters,'combined':combined,'environmental_response':response,'response_detail':response_detail,'runs':sorted(runs,key=lambda r:(r['start_ms'],r['role'],r['run_id'])),
             'provenance':{'source_rows':ex.rows,'stream_receipts':ex.receipt,'row_budget':row_limit,
-                          'elapsed_seconds':round(time.monotonic()-tic,3),'meter_gap_ms':GAP,'fan_running_threshold_w':FAN_ON_W,
+                          'elapsed_seconds':round(time.monotonic()-tic,3),'response_elapsed_seconds':round(time.monotonic()-response_tic,3),'meter_gap_ms':GAP,'fan_running_threshold_w':FAN_ON_W,
                           'room_freshness_ms':ROOM_MATCH,'outdoor_freshness_ms':OUTDOOR_FRESH,
                           'compressor_joint_minimum_coverage_pct':100*MIN_RUN_COVERAGE},
             'limitations':['Fan running inferred from relay plus >=2 W, not airflow or mechanically measured speed; midpoint transitions and power integration are estimates.',

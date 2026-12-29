@@ -110,7 +110,7 @@ def main():
     if a.output:
         dest=Path(a.output);dest.parent.mkdir(parents=True,exist_ok=True)
         with dest.open('x') as f:json.dump(result,f,indent=2,allow_nan=False)
-    print(json.dumps({k:v for k,v in result.items() if k!='runs'},indent=2,allow_nan=False))
+    print(json.dumps({k:v for k,v in result.items() if k not in ('runs','response_detail')},indent=2,allow_nan=False))
 
 
 if __name__=='__main__':main()

@@ -86,3 +86,47 @@
 @media(prefers-reduced-motion:reduce){#science-baseline-drawer[open]{animation:none}.science-baseline-card{transition:none}}
 
 #science-mean-controls[hidden]{display:none!important}
+
+.science-baseline-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.science-baseline-header .history-controls{margin:6px 14px;color:#c0d4e9;font-size:.83rem}
+#science-warnings[hidden]{display:none}
+#science-baseline-origin.warn{background:transparent;color:#ffdb9a}
+
+/* E4.3 consolidated environmental card, two room columns and daily hover table. */
+.science-behavior{margin:16px 0 18px;width:min(100%,390px);cursor:pointer;transition:background .15s,border-color .15s}
+.science-behavior:hover{border-color:#71a9dc}
+.science-behavior h3{margin:0 0 6px;font-size:1rem}
+.science-behavior-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0;background:transparent;text-align:left;color:#eaf0f7;font:inherit;font-weight:650}
+.science-today-label{margin:6px 0;color:#aebed0;font-size:.78rem}
+.science-today-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border-top:1px solid #405268;margin-top:12px;padding-top:10px}
+.science-today-room{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.science-today-room+ .science-today-room{border-left:1px solid #304055;padding-left:12px}
+.science-today-reading{display:flex;flex-direction:column;gap:2px;min-width:0}
+.science-today-reading>span{font-size:.73rem;color:#aebed0;line-height:1.3}
+.science-today-reading>strong{font-size:1rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.science-today-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.82rem;table-layout:fixed}
+.science-today-table th:first-child,.science-today-table td:first-child{text-align:left;width:48%;font-weight:400;color:#c0d4e9}
+.science-today-table th,.science-today-table td{padding:5px 3px;text-align:right;vertical-align:middle;border-bottom:1px solid #304055;overflow-wrap:anywhere}
+.science-today-table thead th{padding-top:3px;padding-bottom:7px}
+.science-today-table tbody td:not(:first-child){font-weight:600}
+.science-today-table tbody tr:last-child td,.science-today-table tbody tr:last-child th{border-bottom:0}
+.science-room-icon{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;min-width:0;max-width:100%;padding:6px;font-size:.83rem;font-weight:650;text-align:left}
+.science-room-icon svg{width:21px;height:21px;flex:none}.science-room-icon span{min-width:0;overflow-wrap:anywhere}
+.science-room-icon:hover,.science-room-icon:focus-visible{background:#30455b;border-color:#71a9dc}
+#science-response-today-status{margin:6px 0 0}
+.science-room-tip .metric span:last-child,#science-response-drawer .metric span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+#science-response-drawer [hidden]{display:none!important}
+.science-room-tip{text-align:left;font-weight:400;position:fixed;z-index:60;width:min(420px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;pointer-events:none;background:#1c2b3e;border:1px solid #52667c;border-radius:9px;padding:12px;box-shadow:0 8px 32px #0009;color:#eaf0f7}
+.science-room-tip[hidden]{display:none!important}
+.science-room-tip>strong{display:block;font-size:.9rem;margin-bottom:5px}
+.science-room-tip .metric{font-size:.8rem}
+.science-room-tip .panel-note{margin:6px 0}
+#science-response-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(800px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;overflow:auto;background:#1c2b3e;color:#eaf0f7;border:0;border-left:1px solid #52667c;padding:16px;box-shadow:0 8px 32px #0009}
+#science-response-drawer[open]{animation:workspace-slide .2s ease-out}
+#science-response-drawer::backdrop{background:#0b1424a0}
+#science-response-drawer .workspace-header{position:sticky;top:-16px;background:#1c2b3e;padding:12px 0;z-index:3;margin-bottom:8px}
+#science-response-drawer .workspace-header h2{margin:0;font-size:1.15rem}
+#science-response-drawer .panel-note.warn{background:transparent;color:#ffdb9a}
+.science-response-change{margin:14px 0;background:#142235}
+.science-response-change .history-controls{margin:0 0 8px;font-size:.83rem}
+@media(prefers-reduced-motion:reduce){#science-response-drawer[open]{animation:none}.science-behavior{transition:none}}

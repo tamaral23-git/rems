@@ -8,3 +8,13 @@ header .workspace-subtitle{margin:0;width:100%}
 
 /* Independent reporting and verified relay state. */
 .resource-dot.warn{color:#fbbf24}.resource-dot.bad{color:#f87171}.resource-icon svg.relay-on,.resource-tile svg.relay-on{color:#60a5fa}.resource-icon svg.relay-off,.resource-tile svg.relay-off{color:#fff}.resource-icon svg.relay-unknown,.resource-tile svg.relay-unknown{color:#94a3b8;opacity:.65}
+
+/* Fourth operational panel: current outdoor station observations. */
+.outdoor-zone h2{font-size:1rem;margin:0 0 4px;color:#dcecf5}
+.outdoor-source{font-size:.75rem;margin:0 0 10px;color:#aebed0}
+.outdoor-primary{font-size:1.35rem;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.35;margin:0 0 7px;overflow-wrap:anywhere}
+.outdoor-zone .metric span:last-child{text-align:right}
+.outdoor-zone .panel-note{margin:10px 0 8px;overflow-wrap:anywhere}
+@media(min-width:1010px){.zone-summaries{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1009px){.zone-summaries{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:530px){.zone-summaries{grid-template-columns:minmax(0,1fr)}}

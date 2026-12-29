@@ -7,6 +7,43 @@ const ROLES=['living_room','bedroom','frigidaire'];
 const endpoints={joint:'/api/joint-analysis',frig:'/api/frigidaire-analysis'};
 const titles={joint:'Joint analysis',frig:'Frigidaire analysis'};
 const sourceState={joint:{},frig:{}};
+// Independent consumers, shared short-lived joint snapshot reads. A period
+// change never replaces the other view's selection or displayed report.
+const jointReads=new Map();
+async function readJoint(hours,{force=false}={}){
+ const entry=jointReads.get(hours);
+ if(entry?.pending)return entry.pending;
+ if(!force&&entry?.report&&Date.now()-entry.at<10000)return entry.report;
+ const next={};
+ next.pending=(async()=>{
+  const response=await fetch(endpoints.joint+'?hours='+hours,{cache:'no-store'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const report=await response.json();validateReport(report,hours);
+  next.report=report;next.at=Date.now();return report;
+ })();
+ jointReads.set(hours,next);
+ try{return await next.pending}finally{next.pending=null;if(!next.report&&jointReads.get(hours)===next)jointReads.delete(hours)}
+}
+function validateReport(d,hours){
+ if(Number(d.hours)!==hours)throw Error('Unexpected report period');
+ if(d.status==='observed'&&!d.revision)throw Error('Missing report revision');
+}
+let baselineState={},baselineHours=24,baselineEpoch=0,baselineLoading=false,baselineLastFetch=0;
+const baselineData=()=>baselineState.report?.status==='observed'?baselineState.report:null;
+const needsAttention=st=>Boolean(st.error||st.report?.stale||st.report?.cache_status==='attention'||st.report?.last_error||
+ (st.report&&st.report.status!=='observed'));
+function statusParts(st,includeDates=true){
+ const r=st.report,usable=r?.status==='observed';
+ const parts=[st.error?'Request failed'+(usable?' · showing last received snapshot':''):r?titleCase(r.status):'Loading'];
+ if(includeDates&&r?.start_ms&&r?.end_ms)parts.push(time(r.start_ms)+' to '+time(r.end_ms));
+ if(includeDates&&r?.generated_at_ms)parts.push('Generated '+time(r.generated_at_ms));
+ if(r?.stale)parts.push('Stale snapshot');
+ if(r?.cache_status==='attention'||r?.last_error)parts.push('Worker attention');
+ if(st.error)parts.push(st.error);
+ else if(r?.reason)parts.push(String(r.reason));
+ if(!st.error&&r?.last_error)parts.push(String(r.last_error));
+ return parts;
+}
 const num=(v,d=1,u='')=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+(u?' '+u:''):'—';
 const pct=v=>num(v,1,'%'), hours=v=>num(v,1,'h'), kw=v=>num(v,3,'kWh'), wh=v=>num(v,2,'Wh'), cost=(v,d=2)=>typeof v==='number'&&Number.isFinite(v)?'$'+num(v,d):'—';
 const signed=(v,u)=>typeof v==='number'&&Number.isFinite(v)?(v>0?'+':'')+num(v,2,u):'—';
@@ -39,8 +76,8 @@ function bar(parent,value,label){
  if(finite(value)){const s=el('span');s.style.width=Math.max(0,Math.min(100,value))+'%';b.append(s)}parent.append(b);
 }
 function data(source){const d=sourceState[source].report;return d?.status==='observed'?d:null}
-function unavailable(parent,source){
- const st=sourceState[source],r=st.report;
+function unavailable(parent,source,st=sourceState[source]){
+ const r=st.report;
  parent.append(point(st.error?'Could not load '+titles[source].toLowerCase()+': '+st.error:r?.status==='insufficient_data'?'Insufficient qualifying observations for this period.':r?.status==='disabled'?'Analysis is disabled in the backend configuration.':r?.status==='pending'?'Waiting for the scientific worker to publish this period.':r?'No usable report ('+titleCase(r.status)+').':'Waiting for cached report…'));
 }
 function fill(id,source,render){
@@ -62,6 +99,7 @@ function baselineTip(kind,total,period){
  const prop=kind==='temp'?'temperature_in_band_pct':kind==='both'?'in_baseline_pct':'absolute_humidity_in_band_pct';
  const label=kind==='temp'?'Temperature in band':kind==='both'?'Temperature and moisture in band':'Moisture in band';
  tip.append(el('h3',label),el('p',period+' · observed time','science-tip-note'));
+ if(needsAttention(baselineState))tip.append(el('p','Data needs attention; see baseline status.','science-tip-note'));
  const row=(name,value,observed)=>{
   const r=el('div',undefined,'science-tip-row');r.append(el('span',name),el('strong',pct(value)));tip.append(r);
   bar(tip,value,name+' '+label);
@@ -75,7 +113,7 @@ function baselineTip(kind,total,period){
 }
 function periodLabel(h){return h===24?'24 hours':h===168?'7 days':h===672?'28 days':num(h,0,'h')}
 function baseline(){
- const report=sourceState.joint.report,d=data('joint'),t=d?.combined?.total||{},b=report?.policy?.baseline||{};
+ const report=baselineState.report,d=baselineData(),t=d?.combined?.total||{},b=report?.policy?.baseline||{};
  const set=(kind,value,note='')=>{$('science-base-value-'+kind).textContent=value;$('science-base-note-'+kind).textContent=note};
  set('temp',validBand(b.temperature_c)?band(b.temperature_c,'°C'):'—');
  set('rh',validBand(b.relative_humidity_pct)?band(b.relative_humidity_pct,'%'):'—','Temperature-adjusted moisture target');
@@ -89,24 +127,27 @@ function baseline(){
  set('ah',ahValue,ahNote);
  set('both',pct(t.both_rooms_in_baseline_pct),finite(t.both_rooms_observed_hours)?hours(t.both_rooms_observed_hours)+' with both rooms observed':d?'No qualifying paired observations':'');
  const origin=$('science-baseline-origin');
- origin.textContent=report?.policy?.baseline?(report.policy.baseline_origin==='configured'?'Configured baseline':'Proposed reference baseline')+' · Observation only; not a control command.':sourceState.joint.error?'Joint report unavailable':report?.status==='insufficient_data'?'Insufficient qualifying observations for this period.':'Waiting for the joint report';
- for(const kind of BASELINE_KINDS)baselineTip(kind,t,periodLabel(selectedHours));
+ const description=report?.policy?.baseline?(report.policy.baseline_origin==='configured'?'Configured baseline':'Proposed reference baseline')+' · Observation only; not a control command.':report?'No baseline data for this period.':'Waiting for the joint report';
+ origin.textContent=description+(needsAttention(baselineState)?' · '+statusParts(baselineState).join(' · '):'');
+ origin.className='panel-note'+(needsAttention(baselineState)?' warn':'');
+ for(const kind of BASELINE_KINDS)baselineTip(kind,t,periodLabel(baselineHours));
  if($('science-baseline-drawer').open)renderBaselineDrawer();
 }
 function hideBaselineTips(){for(const kind of BASELINE_KINDS)$('science-tip-'+kind).hidden=true}
 let baselineTrigger=null;
 function baselineDrawerStatus(){
- const p=$('science-baseline-drawer-status'),st=sourceState.joint,d=st.report;
- const parts=[periodLabel(selectedHours)+' · observed means'];
+ const p=$('science-baseline-drawer-status'),st=baselineState,d=st.report;
+ const parts=[periodLabel(baselineHours)+' · observed means'];
  if(d?.start_ms&&d?.end_ms)parts.push(time(d.start_ms)+' – '+time(d.end_ms));
- if(st.error)parts.push('Request failed'+(data('joint')?' · last received snapshot':''));
+ if(st.error)parts.push('Request failed'+(baselineData()?' · last received snapshot':''));
  if(d?.stale)parts.push('Stale snapshot');
  if(d?.cache_status==='attention'||d?.last_error)parts.push('Worker attention');
- p.textContent=parts.join(' · ');p.className='panel-note'+(st.error||d?.stale||d?.cache_status==='attention'||d?.last_error?' warn':'');
+ if(d&&d.status!=='observed')parts.push(titleCase(d.status));
+ p.textContent=parts.join(' · ');p.className='panel-note'+(needsAttention(st)?' warn':'');
 }
 function meanGraph(){
  const p=$('science-baseline-graph');p.replaceChildren();
- const d=data('joint');if(!d)return;
+ const d=baselineData();if(!d)return;
  const kind=$('science-mean-metric').value,spec=MEAN_FIELDS[kind]||MEAN_FIELDS.ah,e=d.combined?.total?.environment||{};
  const values=LOCATIONS.map(role=>e[role]?.[spec.field]);
  const valid=values.filter(finite);if(!valid.length){p.append(point('No qualifying mean observations for this metric.'));return}
@@ -128,9 +169,9 @@ function meanGraph(){
 }
 function renderBaselineDrawer(){
  baselineDrawerStatus();
- const p=$('science-baseline-means'),d=data('joint');p.replaceChildren();
+ const p=$('science-baseline-means'),d=baselineData();p.replaceChildren();
  $('science-mean-controls').hidden=!d;
- if(!d){unavailable(p,'joint');$('science-baseline-graph').replaceChildren();return}
+ if(!d){unavailable(p,'joint',baselineState);$('science-baseline-graph').replaceChildren();return}
  const t=d.combined?.total||{},e=t.environment||{};
  table(p,['Location','Temp. (°C)','RH (%)','AH (g/m³)','Environment coverage'],LOCATIONS.map(role=>{
   const v=e[role]||{};
@@ -161,7 +202,30 @@ function bindBaseline(){
  $('science-mean-metric').addEventListener('change',meanGraph);
  drawer.addEventListener('close',()=>{if(baselineTrigger?.isConnected)baselineTrigger.focus();baselineTrigger=null;hideBaselineTips()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.open)hideBaselineTips()});
- for(const b of document.querySelectorAll('[data-tab]'))if(b.dataset.tab!=='analysis')b.addEventListener('click',()=>{hideBaselineTips();if(drawer.open)drawer.close()});
+ for(const b of document.querySelectorAll('[data-tab]'))if(b.dataset.tab!=='overview')b.addEventListener('click',()=>{hideBaselineTips();if(drawer.open)drawer.close()});
+ $('baseline-hours').addEventListener('change',()=>loadOverviewBaseline());
+ baseline();
+}
+export async function loadOverviewBaseline({automatic=false}={}){
+ if($('tab-overview').hidden||document.hidden)return;
+ const requested=Number($('baseline-hours').value),changed=requested!==baselineHours;
+ if(automatic&&!changed){
+  const unsettled=!baselineState.report||needsAttention(baselineState);
+  if(baselineLoading||Date.now()-baselineLastFetch<(requested===24||unsettled?55000:295000))return;
+ }
+ if(baselineLoading&&!changed)return;
+ if(changed){baselineHours=requested;baselineState={};baseline()}
+ const generation=++baselineEpoch;baselineLoading=true;baselineLastFetch=Date.now();
+ try{
+  const d=await readJoint(requested);
+  if(generation!==baselineEpoch)return;
+  baselineState={report:d};
+ }catch(e){
+  if(generation!==baselineEpoch)return;
+  baselineState.error=e.message||String(e);
+ }finally{
+  if(generation===baselineEpoch){baselineLoading=false;baseline()}
+ }
 }
 // Enumerate ChST calendar days in the requested window. Missing days get
 // their own empty column, not a zero-energy observation or a compressed axis.
@@ -275,10 +339,15 @@ function settings(){
 function quality(){
  const p=$('science-quality-content');p.replaceChildren();
  for(const source of ['joint','frig']){
-  const c=el('section',undefined,'card');c.append(el('h2',titles[source]));const d=data(source);
+  const c=el('section',undefined,'card');c.append(el('h2',titles[source]));const d=data(source),st=sourceState[source];
+  const r=st.report;
+  metric(c,'Status',statusParts(st,false).join(' · '));
+  if(r?.start_ms!=null&&r?.end_ms!=null)metric(c,'Observation window',time(r.start_ms)+' – '+time(r.end_ms));
+  if(r?.generated_at_ms!=null)metric(c,'Generated',time(r.generated_at_ms));
+  if(r?.revision!=null)metric(c,'Snapshot revision',clean(r.revision));
   if(!d){unavailable(c,source);p.append(c);continue}
   const v=d.coverage||{},q=d.provenance||{};
-  metric(c,'Snapshot revision',clean(d.revision));metric(c,'Observed coverage',pct(v.coverage_pct)+' · '+hours(v.observed_hours));metric(c,'Outside declared mapping',hours(source==='joint'?v.outside_declared_mapping_hours:v.outside_declared_meter_mapping_hours));metric(c,'Recorded gaps',num(v.gap_count,0));metric(c,'Rows processed',num(q.source_rows,0));metric(c,'Worker processing time',num(q.elapsed_seconds,3,'s'));
+  metric(c,'Observed coverage',pct(v.coverage_pct)+' · '+hours(v.observed_hours));metric(c,'Outside declared mapping',hours(source==='joint'?v.outside_declared_mapping_hours:v.outside_declared_meter_mapping_hours));metric(c,'Recorded gaps',num(v.gap_count,0));metric(c,'Rows processed',num(q.source_rows,0));metric(c,'Worker processing time',num(q.elapsed_seconds,3,'s'));
   if(source==='joint')table(c,['Meter','Coverage','Gaps','Unpaired/invalid','Relay inconsistencies','Negative counter changes'],ROLES.map(r=>{const m=d.meters?.[r]||{};return [DEVICE[r],pct(m.coverage_pct),num(m.gap_count,0),num(m.invalid_or_unpaired_timestamps,0),num(m.relay_power_inconsistencies,0),num(m.counter?.negative_changes,0)]}));
   p.append(c);
  }
@@ -297,57 +366,295 @@ function invalidateRuns(){
  $('science-runs-content').replaceChildren(point('Open this panel to load the cached run history.'));
  closeDrawer(false);
 }
-function status(source){
- const st=sourceState[source],r=st.report,p=$('science-'+source+'-status');
- const usable=r?.status==='observed',warn=st.error||r?.stale||r?.cache_status==='attention'||r?.status==='attention'||r?.last_error;
- const parts=[titles[source],st.error?'Request failed'+(usable?' · showing last received snapshot':''):r?titleCase(r.status):'Loading'];
- if(r?.start_ms&&r?.end_ms)parts.push(time(r.start_ms)+' to '+time(r.end_ms));
- if(r?.generated_at_ms)parts.push('Generated '+time(r.generated_at_ms));
- if(r?.stale)parts.push('Stale snapshot');
- if(r?.cache_status==='attention'||r?.last_error)parts.push('Worker attention');
- if(st.error)parts.push(st.error);
- else if(r?.reason)parts.push(String(r.reason));
- if(!st.error&&r?.last_error)parts.push(String(r.last_error));
- p.textContent=parts.join(' · ');p.className='panel-note'+(warn?' warn':'');
+function renderWarnings(){
+ const p=$('science-warnings');p.replaceChildren();
+ for(const source of ['joint','frig']){
+  const st=sourceState[source],r=st.report;
+  if(!needsAttention(st))continue;
+  const text=[titles[source],st.error?'Request failed'+(r?.status==='observed'?' · showing last received snapshot':''):r?titleCase(r.status):'Unavailable'];
+  if(r?.stale)text.push('Stale snapshot');
+  if(r?.cache_status==='attention'||r?.last_error)text.push('Worker attention');
+  text.push('See Scientific data quality');
+  p.append(point(text.join(' · '),'panel-note warn'));
+ }
+ p.hidden=!p.childElementCount;
 }
+// E4.3 environmental card uses today’s qualified observations. Room icons retain
+// selected-period behavior; longer response-change evidence is a separate cached read.
+const RESPONSE_ROOMS=['living_room','bedroom'];
+let responseRole=null,responseTrigger=null,changeState={},changeHours=168,changeEpoch=0,changeLoading=false,changeLastFetch=0;
+const responseRoom=role=>sourceState.joint.report?.environmental_response?.rooms?.[role];
+const responseDrawer=()=>$('science-response-drawer');
+function responseRows(r){
+ const v=r?.response||{},c=r?.coverage||{};
+ return [
+  ['Median temperature rise / fall',signed(v.median_warming_rate_c_h,'°C/h')+' / '+signed(v.median_cooling_rate_c_h,'°C/h')],
+  ['Median moisture rise / fall',signed(v.median_moisture_rise_g_m3_h,'g/m³/h')+' / '+signed(v.median_moisture_fall_g_m3_h,'g/m³/h')],
+  ['Low-variation windows',pct(v.low_variation_pct)],
+  ['Qualified hours',hours(v.observed_hours)],
+  ['Hourly windows',num(c.qualified_room_windows,0)+' / '+num(c.clock_hours,0)],
+  ['Common meter qualified',num(c.meter_qualified_windows,0)],
+  ['Outdoor qualified',num(c.weather_qualified_windows,0)]
+ ];
+}
+function hideResponseTips(){for(const role of RESPONSE_ROOMS)$('science-room-tip-'+role).hidden=true;$('science-today-tip').hidden=true}
+function renderResponseTip(role){
+ const tip=$('science-room-tip-'+role),r=responseRoom(role);
+ tip.replaceChildren(el('strong',LABEL[role]+' · '+periodLabel(selectedHours)));
+ if(r)for(const [label,value] of responseRows(r).slice(0,3))metric(tip,label,value);
+ else unavailable(tip,'joint');
+ if(needsAttention(sourceState.joint))tip.append(point('Snapshot needs attention. See Scientific data quality.','panel-note warn'));
+}
+function placeResponseTip(tip,e,trigger){
+ const box=trigger.getBoundingClientRect();tip.hidden=false;
+ const x=e.type==='focus'?box.left+12:e.clientX,y=e.type==='focus'?box.top+12:e.clientY;
+ tip.style.left=Math.max(8,Math.min(x+14,innerWidth-tip.offsetWidth-8))+'px';
+ tip.style.top=Math.max(8,Math.min(y+14,innerHeight-tip.offsetHeight-8))+'px';
+}
+function showResponseTip(role,e){
+ if(responseDrawer().open||$('tab-analysis').hidden)return;
+ const tip=$('science-room-tip-'+role);
+ if(!tip.hidden)return;
+ hideResponseTips();renderResponseTip(role);
+ placeResponseTip(tip,e,$('science-room-'+role));
+}
+function showDailyResponseTip(e){
+ if(responseDrawer().open||$('tab-analysis').hidden)return;
+ const tip=$('science-today-tip');
+ if(!tip.hidden)return;
+ hideResponseTips();renderDailyResponseCard();
+ placeResponseTip(tip,e,$('science-behavior-open'));
+}
+// Calendar day in the dashboard’s local timezone, never yesterday's last row.
+function responseDayKey(now=Date.now()){
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Pacific/Saipan',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now));
+ const part=k=>parts.find(p=>p.type===k)?.value;
+ return part('year')+'-'+part('month')+'-'+part('day');
+}
+function renderDailyResponseCard(){
+ const today=responseDayKey(),rows=RESPONSE_ROOMS.map(role=>arr(responseRoom(role)?.daily).find(x=>x.date===today));
+ $('science-response-today').textContent='Today · '+today+' ChST';
+ $('science-today-tip-title').textContent='Daily response · '+today+' ChST';
+ RESPONSE_ROOMS.forEach((role,i)=>{
+  $('science-today-temp-'+role).textContent=signed(rows[i]?.median_temperature_rate_c_h,'°C/h');
+  $('science-today-ah-'+role).textContent=signed(rows[i]?.median_moisture_rate_g_m3_h,'g/m³/h');
+ });
+ const body=$('science-response-today-values');body.replaceChildren();
+ const fields=[
+  ['Qualified windows',v=>num(v?.windows,0)],
+  ['Observed hours',v=>hours(v?.observed_hours)],
+  ['Median ΔT/h (°C/h)',v=>signed(v?.median_temperature_rate_c_h,'')],
+  ['Median ΔAH/h (g/m³/h)',v=>signed(v?.median_moisture_rate_g_m3_h,'')],
+  ['Low variation',v=>pct(v?.low_variation_pct)]
+ ];
+ for(const [label,format] of fields){
+  const tr=el('tr'),th=el('th',label);th.scope='row';tr.append(th);
+  for(const row of rows)tr.append(el('td',format(row)));
+  body.append(tr);
+ }
+ const status=$('science-response-today-status');
+ status.hidden=rows.every(Boolean);
+ status.textContent=rows.some(Boolean)?'No qualifying observations today for the other room.':sourceState.joint.report?'No qualifying observations today.':'Waiting for scientific snapshot.';
+ const tipStatus=$('science-today-tip-status'),warnings=[];
+ if(!status.hidden)warnings.push(status.textContent);
+ if(needsAttention(sourceState.joint))warnings.push('Snapshot needs attention. See Scientific data quality.');
+ tipStatus.textContent=warnings.join(' · ');tipStatus.hidden=!warnings.length;
+}
+function renderBehavior(){
+ renderDailyResponseCard();
+ for(const role of RESPONSE_ROOMS)if(!$('science-room-tip-'+role).hidden)renderResponseTip(role);
+ if(responseDrawer().open)renderResponseDetails();
+}
+function renderResponseStatus(){
+ const p=$('science-response-status'),st=sourceState.joint,d=st.report;
+ const parts=[periodLabel(selectedHours)+' · observed response'];
+ if(d?.start_ms&&d?.end_ms)parts.push(time(d.start_ms)+' – '+time(d.end_ms));
+ if(needsAttention(st))parts.push(statusParts(st,false).join(' · '));
+ p.textContent=parts.join(' · ');p.className='panel-note'+(needsAttention(st)?' warn':'');
+}
+function renderResponseChange(){
+ const parent=$('science-response-change-content'),st=changeState,d=st.report;
+ parent.replaceChildren();
+ const dates=d?.start_ms&&d?.end_ms?time(d.start_ms)+' – '+time(d.end_ms):periodLabel(changeHours);
+ parent.append(point(dates));
+ if(st.error)parent.append(point('Comparison read failed'+(d?' · showing last received snapshot':'')+': '+st.error,'panel-note warn'));
+ else if(changeLoading&&!d)parent.append(point('Loading cached comparison…'));
+ if(d&&(d.stale||d.cache_status==='attention'||d.last_error))parent.append(point(statusParts(st,false).join(' · '),'panel-note warn'));
+ const reg=d?.environmental_response?.rooms?.[responseRole]?.regime_comparison;
+ if(!reg){
+  if(!changeLoading||d)parent.append(point(d?.status==='pending'?'Waiting for the scientific worker to publish this period.':'Comparison unavailable for this period.'));
+  return;
+ }
+ if(['observed','limited_matched_evidence'].includes(reg.status)){
+  metric(parent,'Matched earlier / recent windows',num(reg.early_windows,0)+' / '+num(reg.recent_windows,0));
+  metric(parent,'Matched operating/weather groups',num(reg.matched_strata,0));
+  metric(parent,'Change in temperature rate',signed(reg.temperature_shift_c_h,'°C/h'));
+  metric(parent,'Change in moisture rate',signed(reg.moisture_shift_g_m3_h,'g/m³/h'));
+  metric(parent,'Assessment',reg.status==='limited_matched_evidence'?'Limited matched evidence · more groups needed':reg.temperature_candidate||reg.moisture_candidate?'Candidate response shift · '+[reg.temperature_candidate?'temperature':null,reg.moisture_candidate?'moisture':null].filter(Boolean).join(' and '):'No qualifying shift detected');
+ }else{
+  parent.append(point(reg.status==='insufficient_window'?'At least 48 hours are required for a comparison.':'Not enough comparable observations yet. Try a longer comparison period.'));
+  metric(parent,'Matched operating/weather groups',num(reg.matched_strata,0));
+ }
+ parent.append(point('Earlier and recent periods are matched by weather, starting conditions and measured operation. Differences are exploratory; they do not establish a physical cause.'));
+}
+async function loadResponseChange({automatic=false}={}){
+ if(!responseDrawer().open||!responseRole||$('tab-analysis').hidden||document.hidden)return;
+ const requested=Number($('science-response-change-hours').value),changed=requested!==changeHours;
+ if(changed){changeHours=requested;changeState={};changeLoading=false}
+ // Reuse the exact report currently displayed whenever the periods coincide.
+ if(requested===selectedHours&&sourceState.joint.report){
+  ++changeEpoch;changeLoading=false;changeState={...sourceState.joint};renderResponseChange();return;
+ }
+ if(changeLoading&&!changed)return;
+ if(automatic&&!changed&&Date.now()-changeLastFetch<(!changeState.report||needsAttention(changeState)?55000:295000))return;
+ const generation=++changeEpoch;
+ changeLoading=true;changeLastFetch=Date.now();renderResponseChange();
+ try{
+  const d=await readJoint(requested);
+  if(generation!==changeEpoch||!responseDrawer().open)return;
+  changeState={report:d};
+ }catch(e){
+  if(generation!==changeEpoch||!responseDrawer().open)return;
+  changeState.error=e.message||String(e);
+ }finally{
+  if(generation===changeEpoch&&responseDrawer().open){changeLoading=false;renderResponseChange()}
+ }
+}
+function renderResponseDetails(){
+ const overview=$('science-response-room-detail'),detail=$('science-response-content');
+ renderResponseStatus();
+ overview.hidden=!responseRole;
+ $('science-response-change').hidden=!responseRole;
+ detail.hidden=Boolean(responseRole);
+ if(!responseRole){renderEnvironmentResponse(detail);return}
+ const r=responseRoom(responseRole);overview.replaceChildren();
+ if(!r){unavailable(overview,'joint');return}
+ const summary=el('section',undefined,'card');summary.append(el('h2','Observed behavior'));
+ for(const [label,value] of responseRows(r))metric(summary,label,value);
+ const v=r.response||{};
+ metric(summary,'Median net temperature change',signed(v.median_temperature_rate_c_h,'°C/h'));
+ metric(summary,'Median net moisture change',signed(v.median_moisture_rate_g_m3_h,'g/m³/h'));
+ metric(summary,'Median hourly temperature range',num(v.median_temperature_range_c,2,'°C'));
+ metric(summary,'Median hourly moisture range',num(v.median_moisture_range_g_m3,2,'g/m³'));
+ summary.append(point('Measured changes over hourly observation spans of at least 45 minutes. Low variation: temperature range ≤0.2 °C and absolute humidity range ≤0.3 g/m³; not proof of equilibrium or equipment causality.'));
+ overview.append(summary);
+}
+function renderEnvironmentResponse(detail){
+ const previouslyOpen=new Set([...detail.querySelectorAll('details[open]')].map(d=>d.querySelector(':scope > summary')?.textContent));
+ detail.replaceChildren();
+ const rooms=RESPONSE_ROOMS.map(role=>[role,responseRoom(role)]).filter(([,r])=>r);
+ if(!rooms.length){unavailable(detail,'joint');return}
+ if(rooms.length<RESPONSE_ROOMS.length)detail.append(point('Response data unavailable for '+LABEL[RESPONSE_ROOMS.find(role=>!responseRoom(role))]+'.'));
+ const dim={temperature:'Temperature',moisture:'Moisture',combined:'Both objectives'};
+ const recovery=sub(detail,'Recovery performance');
+ table(recovery,['Room','Objective','Confirmed excursions','Complete recoveries','Median observed time','Meter-qualified recoveries','Median common energy','Median estimated cost'],rooms.flatMap(([role,r])=>Object.entries(r.recoveries||{}).map(([k,v])=>[
+  LABEL[role],dim[k],num(v.confirmed_excursions,0),num(v.complete_recoveries,0),num(v.median_recovery_minutes,1,'min'),num(v.energy_qualified_recoveries,0),wh(v.median_common_energy_wh),cost(v.median_common_cost_usd,4)
+ ])));
+ recovery.append(point('Two consecutive out-of-band observations and two in-band observations confirm an excursion and return. Gaps and censored boundaries are excluded from complete recoveries. Energy covers the three common meters; rooms and objectives may overlap and must not be summed.'));
+ const rec=sub(detail,'Recent observed episodes');
+ table(rec,['Room','Objective','First observed outside','Last observed / return','Observed duration','Outcome','Common meter coverage'],rooms.flatMap(([role,r])=>Object.entries(r.recoveries||{}).flatMap(([k,v])=>arr(v.recent).map(x=>[
+  LABEL[role],dim[k],time(x.start_ms),time(x.end_ms),num(x.observed_minutes,1,'min'),x.complete?'Recovered':(x.left_censored?'Left-censored · ':'')+titleCase(x.end_reason),pct(x.equipment?.coverage_pct)
+ ]))));
+ const profiles=sub(detail,'Response by measured operation');
+ table(profiles,['Room','Setting','Room fan','Fan running power','Compressor duty','Windows (outdoor qualified)','Provisional mapping windows','Median ΔT/h','Median ΔAH/h','Outdoor − indoor AH','Common mean power'],rooms.flatMap(([role,r])=>arr(r.operating_profiles).map(x=>[
+  LABEL[role],titleCase(x.setting),titleCase(x.room_fan),num(x.median_room_fan_running_power_w,1,'W'),pct(x.median_compressor_duty_pct),num(x.windows,0)+' ('+num(x.weather_qualified_windows,0)+')',num(x.provisional_windows,0),signed(x.median_temperature_rate_c_h,'°C/h'),signed(x.median_moisture_rate_g_m3_h,'g/m³/h'),signed(x.median_outdoor_moisture_gradient_g_m3,'g/m³'),num(x.median_common_power_w,1,'W')
+ ])));
+ profiles.append(point('Common meter coverage ≥95%; duty categories: off, mixed, mostly on (≥80%). Different weather, settings and prior operation can confound these observations.'));
+ const daily=sub(detail,'Daily response comparison');
+ const dates=[...new Set(rooms.flatMap(([,r])=>arr(r.daily).map(x=>x.date)))].sort();
+ table(daily,['Date','Room','Qualified windows','Observed hours','Median ΔT/h','Median ΔAH/h','Low variation'],dates.flatMap(date=>RESPONSE_ROOMS.map(role=>{
+  const x=arr(responseRoom(role)?.daily).find(v=>v.date===date);
+  return [date,LABEL[role],num(x?.windows,0),hours(x?.observed_hours),signed(x?.median_temperature_rate_c_h,'°C/h'),signed(x?.median_moisture_rate_g_m3_h,'g/m³/h'),pct(x?.low_variation_pct)];
+ })));
+ for(const disclosure of detail.querySelectorAll('details'))disclosure.open=previouslyOpen.has(disclosure.querySelector(':scope > summary')?.textContent);
+}
+function openResponseDrawer(role,trigger){
+ const drawer=responseDrawer();
+ if(drawer.open)return;
+ closeDrawer(false);hideResponseTips();responseRole=role;responseTrigger=trigger;
+ changeEpoch++;changeState={};changeLoading=false;changeLastFetch=0;
+ changeHours=selectedHours===672?672:168;$('science-response-change-hours').value=String(changeHours);
+ $('science-response-title').textContent=role?LABEL[role]+' · Environmental behavior':'Environmental behavior and recovery';
+ $('science-response-content').replaceChildren();
+ renderResponseDetails();
+ drawer.showModal();
+ $('science-response-close').focus({preventScroll:true});drawer.scrollTop=0;
+ if(role)loadResponseChange();
+}
+function bindResponseCards(){
+ const drawer=responseDrawer();
+ for(const role of RESPONSE_ROOMS){
+  const card=$('science-room-'+role),tip=$('science-room-tip-'+role);
+  card.addEventListener('focus',e=>showResponseTip(role,e));
+  card.addEventListener('blur',()=>{tip.hidden=true});
+  card.addEventListener('click',()=>openResponseDrawer(role,card));
+ }
+ const behavior=$('science-behavior'),trigger=$('science-behavior-open');
+ // One active popup: the room icon takes precedence over the surrounding card.
+ // Pointerover handles moving between the icon and the card without leaving it.
+ behavior.addEventListener('pointerover',e=>{
+  const role=e.target.closest('[data-response-room]')?.dataset.responseRoom;
+  if(RESPONSE_ROOMS.includes(role))showResponseTip(role,e);else showDailyResponseTip(e);
+ });
+ behavior.addEventListener('pointerleave',hideResponseTips);
+ trigger.addEventListener('focus',showDailyResponseTip);
+ trigger.addEventListener('blur',()=>{$('science-today-tip').hidden=true});
+ trigger.addEventListener('click',()=>openResponseDrawer(null,trigger));
+ behavior.addEventListener('click',e=>{if(!e.target.closest('button'))openResponseDrawer(null,trigger)});
+ $('science-response-close').addEventListener('click',()=>drawer.close());
+ $('science-response-change-hours').addEventListener('change',()=>loadResponseChange());
+ drawer.addEventListener('close',()=>{
+  changeEpoch++;changeLoading=false;responseRole=null;
+  if(responseTrigger?.isConnected)responseTrigger.focus();
+  responseTrigger=null;hideResponseTips();
+ });
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.open)hideResponseTips()});
+ window.addEventListener('resize',hideResponseTips);
+ for(const b of document.querySelectorAll('[data-tab]'))if(b.dataset.tab!=='analysis')b.addEventListener('click',()=>{hideResponseTips();if(drawer.open)drawer.close()});
+}
+
 function renderSource(source){
- if(source==='joint'){baseline();combined();fans();comparison();cycles()}else{frig();settings()}
+ if(source==='joint'){combined();fans();comparison();cycles();renderBehavior()}else{frig();settings()}
 }
-async function loadSource(source,generation,requested,signal){
+async function loadSource(source,generation,requested,signal,force){
  const st=sourceState[source];let changed=false;
  try{
-  const res=await fetch(endpoints[source]+'?hours='+requested,{cache:'no-store',signal});
-  if(!res.ok)throw Error('HTTP '+res.status);
-  const d=await res.json();
+  let d;
+  if(source==='joint')d=await readJoint(requested,{force});
+  else{
+   const res=await fetch(endpoints[source]+'?hours='+requested,{cache:'no-store',signal});
+   if(!res.ok)throw Error('HTTP '+res.status);
+   d=await res.json();
+  }
   if(generation!==epoch||signal.aborted)return false;
-  if(Number(d.hours)!==requested)throw Error('Unexpected report period');
-  if(d.status==='observed'&&!d.revision)throw Error('Missing report revision');
+  validateReport(d,requested);
   // Do not rebuild tables/scroll positions when the worker has not published a new revision.
   changed=!st.report||st.report.revision!==d.revision||st.report.status!==d.status||Boolean(st.error&&!st.report);
   st.report=d;st.error=null;
  }catch(e){if(generation!==epoch||signal.aborted)return false;changed=!st.report;st.error=e.message||String(e)}
- status(source);if(changed)renderSource(source);
- if(source==='joint'&&$('science-baseline-drawer').open)baselineDrawerStatus();
+ renderWarnings();if(changed)renderSource(source);
+ if(source==='joint'){if(!changed)renderDailyResponseCard();if(responseDrawer().open)renderResponseStatus();}
  return changed;
 }
-export async function loadScientificAnalysis({automatic=false}={}){
+export async function loadScientificAnalysis({automatic=false,force=false}={}){
  if($('tab-analysis').hidden)return;
+ if(document.hidden)return;
  const requested=Number($('science-hours').value);
  const changed=requested!==selectedHours;
  if(automatic&&!changed){
-  const unsettled=Object.values(sourceState).some(s=>!s.report||s.error||s.report.stale||s.report.cache_status==='attention'||s.report.status==='pending');
+  const unsettled=Object.values(sourceState).some(s=>!s.report||needsAttention(s));
   if(loading||Date.now()-lastFetch<(requested===24||unsettled?55000:295000))return;
  }
  if(loading&&!changed)return;
- if(changed){selectedHours=requested;abort?.abort();for(const source of ['joint','frig'])sourceState[source]={};invalidateRuns();for(const source of ['joint','frig']){status(source);renderSource(source)}quality()}
+ if(changed){selectedHours=requested;abort?.abort();for(const source of ['joint','frig'])sourceState[source]={};invalidateRuns();for(const source of ['joint','frig'])renderSource(source);renderWarnings();quality()}
  const generation=++epoch;abort?.abort();abort=new AbortController();const signal=abort.signal;
  loading=true;lastFetch=Date.now();
- $('science-refresh').disabled=true;
- const results=await Promise.allSettled(['joint','frig'].map(source=>loadSource(source,generation,requested,signal)));
+ const results=await Promise.allSettled(['joint','frig'].map(source=>loadSource(source,generation,requested,signal,force)));
  if(generation!==epoch)return;
- loading=false;$('science-refresh').disabled=false;
+ loading=false;
  if(results.some(x=>x.status==='rejected'))console.error('Scientific view rendering failed',results);
- if(results.some(x=>x.status==='fulfilled'&&x.value)||!$('science-quality-content').childElementCount)quality();
+ quality();renderWarnings();
+ if(responseDrawer().open)loadResponseChange({automatic:true});
  const idx=$('science-run-source').value==='joint'?0:1;
  if(results[idx]?.status==='fulfilled'&&results[idx].value){invalidateRuns()}
  if($('science-runs-panel').open&&(!$('science-runs-count').textContent))loadRuns(0);
@@ -389,7 +696,7 @@ async function loadRuns(offset){
   if(res.status===409){
    p.replaceChildren(point('The worker published a new revision. Reloading the report before displaying more runs.'));
    $('science-runs-count').textContent='Snapshot changed';
-   await loadScientificAnalysis();return;
+   await loadScientificAnalysis({force:true});return;
   }
   if(!res.ok)throw Error('HTTP '+res.status);
   const result=await res.json();
@@ -413,7 +720,7 @@ async function loadRuns(offset){
 export function bindScientificAnalysis(){
  bindBaseline();
  $('science-hours').addEventListener('change',()=>loadScientificAnalysis());
- $('science-refresh').addEventListener('click',()=>loadScientificAnalysis());
+ bindResponseCards();
  $('science-comparison-mode').addEventListener('change',comparison);
  $('science-cycle-mode').addEventListener('change',cycles);
  $('science-runs-panel').addEventListener('toggle',()=>{if($('science-runs-panel').open){if(!runLoading)loadRuns(runOffset)}else{runSerial++;runAbort?.abort();runLoading=false;closeDrawer(false)}});

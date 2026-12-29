@@ -61,7 +61,7 @@ def publish(path, key, result):
     hours=result['hours']
     if hours not in PRESETS:raise ValueError('unsupported cache preset')
     revision=uuid.uuid4().hex
-    summary={k:v for k,v in result.items() if k!='runs'}
+    summary={k:v for k,v in result.items() if k not in ('runs','response_detail')}
     # Gaps are diagnostic records but summary response remains bounded.
     gaps=summary['coverage']['gaps']
     summary['coverage']={**summary['coverage'],'gaps':gaps[:100],'gaps_truncated':len(gaps)>100}

@@ -61,6 +61,8 @@ class TestJointAnalysis(unittest.TestCase):
         r=self.result()
         assert sha256(self.p.read_bytes()).digest()==before
         assert r['status']=='observed'
+        assert r['environmental_response']['version']=='environmental-response-v1'
+        assert 'living_room' in r['response_detail']
         lv,br,fr=(r['meters'][k] for k in ('living_room','bedroom','frigidaire'))
         self.assertAlmostEqual(lv['energy_kwh'],.001)
         self.assertAlmostEqual(lv['active_hours'],5/60)
@@ -220,6 +222,7 @@ class TestJointAnalysis(unittest.TestCase):
         rev=service.publish(p,key,r)
         summary=service.cached(self.p,self.cfg)
         assert summary['cache_status']=='ready' and 'runs' not in summary
+        assert summary['environmental_response']['version']=='environmental-response-v1' and 'response_detail' not in summary
         page=service.cached(self.p,self.cfg,offset=0,limit=1,revision=rev)
         assert page['next_offset']==1 and page['revision']==rev and len(page['runs'])==1
         broken=copy.deepcopy(r);broken['runs'][1]['energy_wh']=float('nan')
