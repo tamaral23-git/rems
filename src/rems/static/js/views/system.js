@@ -73,9 +73,33 @@ function renderMeterRecovery(result,devices){
  if(x.attempted_at&&x.closed_at){const seconds=(Date.parse(x.closed_at)-Date.parse(x.attempted_at))/1000;if(Number.isFinite(seconds)&&seconds>=0)card.append(routerRow('Attempt to closure',Math.round(seconds)+' s'))}
  card.append(el('p',x.detail||'No additional detail','muted'));list.append(card)}
 }
+function renderForecastStatus(result){
+ const d=result.data, badge=document.getElementById('forecast-health');
+ const names={starting:'Starting',running:'Reporting',attention:'Attention',waiting_for_lock:'Deferred',disabled:'Disabled',not_started:'Not started',stopped:'Stopped',stopping:'Stopping'};
+ const reasonNames={scientific_worker_busy:'Training deferred: scientific analysis busy',ledger_locked:'Ledger owned by another worker',worker_error:'Worker error',worker_exited:'Worker stopped unexpectedly',compact_repository_required:'Compact repository required',scientific_processing_disabled:'Scientific processing disabled',forecasting_disabled:'Forecasting disabled',invalid_forecast_config:'Invalid forecast configuration',application_worker_not_started:'Application worker not started',shutdown_wait_exceeded:'Shutdown in progress'};
+ const number=v=>typeof v==='number'&&Number.isFinite(v);
+ const format=(v,n,unit)=>number(v)?v.toFixed(n)+unit:'—';
+ const mib=v=>number(v)?(v/1024).toFixed(1)+' MiB':'—';
+ const bytes=v=>number(v)?(v/1048576).toFixed(1)+' MiB':'—';
+ const healthy=d?.state==='running'&&!d?.stale&&!d?.reason&&d?.model_status==='ready';
+ badge.textContent=!d?'Unavailable':d.stale?'Stale':d.reason==='scientific_worker_busy'?'Training deferred':d.model_status==='stale'?'Model stale':d.state==='running'&&!d.last_success_ms?'Starting':names[d.state]||'Unknown';
+ badge.className='system-health '+(healthy?'ok':d?.stale||['attention','waiting_for_lock'].includes(d?.state)||d?.reason==='scientific_worker_busy'||d?.model_status==='stale'?'warn':'off');
+ const counts=d?.counts, r=d?.resources, rev=d?.revision;
+ const note=d?.reason?reasonNames[d.reason]||'Status requires review':'';
+ const recent=counts?.recent_24h||{};
+ const issued=Object.values(recent).reduce((a,b)=>a+b,0);
+ const health=counts?`24h: ${issued} issued · ${recent.qualified??0} qualified · ${recent.unavailable??0} unavailable · ${recent.expired??0} expired · ${counts.pending_total} pending (${counts.verification_due} due)`:'No forecast counts yet';
+ set('forecast-status',!d?'Forecast status unavailable':[
+  health,d.last_success_ms?'Last successful check: '+localTime(d.last_success_ms):null,note,d.last_error?'Last error: '+d.last_error:null
+ ].filter(Boolean).join(' · '));
+ set('forecast-resources',r?
+  `REMS process: CPU ${format(r.process_cpu_pct_one_core,1,'% (one core)')} · RSS ${mib(r.process_rss_kib)} · disk read/write ${bytes(r.process_read_bytes)} / ${bytes(r.process_write_bytes)} per sample · Forecast tick ${format(r.tick_wall_seconds,3,' s')} (worker CPU ${format(r.worker_cpu_seconds,3,' s')}; whole process CPU ${format(r.process_cpu_seconds_during_tick,3,' s')}) · Ledger ${bytes(r.ledger_bytes)}`:'');
+ set('forecast-training',rev?`Last model fit: ${localTime(rev.trained_ms)} · ${format(rev.training_elapsed_seconds,2,' s')} · ${number(rev.source_rows)?rev.source_rows.toLocaleString():'—'} source rows · ${d.model_status==='stale'?'stale model; forecasting paused':d.model_status==='awaiting_refit'?'awaiting model refit':'Observation only'}`:d?.enabled?'No model revision yet':'');
+}
 async function renderSystemStatus(devices,status){
- const [reports,meters,commands,network,recovery,scientific]=await Promise.all([getOptionalJson('/api/reporting-health'),getOptionalJson('/api/meter-health'),getOptionalJson('/api/commands'),getOptionalJson('/api/network-health'),getOptionalJson('/api/meter-recovery'),getOptionalJson('/api/scientific-status')]);
+ const [reports,meters,commands,network,recovery,scientific,forecast]=await Promise.all([getOptionalJson('/api/reporting-health'),getOptionalJson('/api/meter-health'),getOptionalJson('/api/commands'),getOptionalJson('/api/network-health'),getOptionalJson('/api/meter-recovery'),getOptionalJson('/api/scientific-status'),getOptionalJson('/api/forecast-status')]);
  const sh=scientific.data, sr=sh?.report; set('scientific-status',!sh||sh.stale?'Status unavailable or stale':`${sr?.status||'unknown'} · Backlog: ${sr?.remaining_backlog??'unknown'} · Last successful cycle: ${sh.last_success?localTime(sh.last_success*1000):'none'} · Raw retention disabled`);
+ renderForecastStatus(forecast);
  renderOperational(status,reports.data,meters.data,network.data,recovery.data);
  renderMeterRecovery(recovery,devices);
  const reportById=new Map((reports.data?.devices||[]).map(x=>[x.device_id,x]));

@@ -8,6 +8,7 @@ import argparse
 import json
 import logging
 import os
+import signal
 import sqlite3
 import threading
 import time
@@ -392,6 +393,30 @@ def create_app(config, db_path):
     def scientific_status():
         from .scientific_service import health
         return jsonify(health(BASE))
+
+    from .forecast_analysis import ForecastAnalysisReader, PERIODS as FORECAST_PERIODS
+    forecast_reader = ForecastAnalysisReader(BASE, db_path)
+
+    @app.get('/api/forecast-analysis')
+    def forecast_analysis():
+        hours = request.args.get('hours', default=24, type=int)
+        if (request.args.get('hours') is not None and str(hours) != request.args.get('hours')) or hours not in FORECAST_PERIODS:
+            return jsonify({'error': 'Unsupported forecast analysis period'}), 400
+        try:
+            return jsonify(forecast_reader.get(hours))
+        except (OSError, ValueError, sqlite3.Error, KeyError, TypeError, IndexError):
+            app.logger.exception('Read-only forecast analysis unavailable')
+            return jsonify({'authority': 'observation_only', 'status': 'unavailable',
+                            'hours': hours, 'reason': 'forecast_ledger_unavailable'}), 503
+
+    @app.get('/api/forecast-status')
+    def forecast_status():
+        # Memory-only status. Neither the dashboard nor an API request starts
+        # a forecast, reads raw observations, or controls a device.
+        worker=app.extensions.get('forecast_worker')
+        return jsonify(worker.snapshot() if worker is not None else {
+            'authority':'observation_only','state':'not_started','enabled':False,
+            'reason':'application_worker_not_started','thread_alive':False,'stale':False})
 
     @app.get('/api/status')
     def status():
@@ -832,7 +857,8 @@ def main():
                 LOG.exception('Telegram delivery worker failed; collectors unaffected')
             stop.wait(30)
     threading.Thread(target=telegram_worker, daemon=True).start()
-    if args.repository == 'compact' and os.getenv('REMS_SCIENTIFIC_ENABLED','true').lower() == 'true':
+    scientific_enabled=os.getenv('REMS_SCIENTIFIC_ENABLED','true').lower() == 'true'
+    if args.repository == 'compact' and scientific_enabled:
         from .scientific_service import serve
         threading.Thread(target=serve,args=(BASE,db_path,stop),daemon=True,name='scientific-processing').start()
         from .frigidaire_analysis_service import enabled, serve as serve_frigidaire_analysis
@@ -845,7 +871,30 @@ def main():
                              daemon=True,name='joint-analysis').start()
     # localhost only; VPN/secure proxy design is a later milestone
     threading.Thread(target=app.extensions['device_manager'].refresh_known,args=(stop,),daemon=True,name='device-discovery').start()
-    app.run(host='0.0.0.0',port=args.port,debug=False,use_reloader=False)
+    # The forecast worker belongs to the running application, not the
+    # Flask factory (which is also used by tests and offline consumers).
+    from .forecast_service import ForecastWorker
+    forecast=ForecastWorker(BASE,db_path,config,stop,repository=args.repository,
+                            scientific_enabled=scientific_enabled)
+    app.extensions['forecast_worker']=forecast
+    # SIGTERM follows the same cooperative shutdown path as Ctrl-C. Flask's
+    # built-in server handles KeyboardInterrupt; the finally block always
+    # signals the other existing application workers as well.
+    old_term=None
+    if threading.current_thread() is threading.main_thread():
+        def terminate(_signum,_frame):
+            stop.set()
+            raise SystemExit(0)
+        old_term=signal.signal(signal.SIGTERM,terminate)
+    try:
+        forecast.start()
+        app.run(host='0.0.0.0',port=args.port,debug=False,use_reloader=False)
+    finally:
+        stop.set()
+        if not forecast.join():
+            LOG.warning('Forecast worker exceeded shutdown wait; no new tick will start')
+        if old_term is not None:
+            signal.signal(signal.SIGTERM,old_term)
 
 if __name__=='__main__':
     main()

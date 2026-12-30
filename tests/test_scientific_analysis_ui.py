@@ -101,7 +101,7 @@ def test_baseline_permanent_at_top_and_every_analysis_disclosure_closed():
     html = (STATIC / "index.html").read_text()
     assert html.index('id="zone-summaries"') < html.index('id="outdoor-conditions"') < html.index('id="science-baseline"') < html.index('id="zone-panels"')
     assert '<section class="panel science-panel" id="science-baseline" aria-labelledby="science-baseline-heading">' in html
-    assert len(layout.disclosures) >= 5
+    assert len(layout.disclosures) >= 2  # comparison disclosures; other sections are dialogs
     assert all("open" not in attrs for attrs in layout.disclosures)
 
 
@@ -286,7 +286,7 @@ def test_environment_card_today_and_room_details_are_separate():
 def test_environment_card_has_two_median_values_per_room_and_full_hover():
     html = (STATIC / "index.html").read_text()
     script = (STATIC / "js/views/scientific-analysis.js").read_text()
-    card = html.split('<section id="science-behavior"',1)[1].split('<dialog id="science-response-drawer"',1)[0]
+    card = html.split('<section id="science-behavior"',1)[1].split('<section id="science-card-combined"',1)[0]
     assert card.count('class="science-today-reading"') == 4
     assert 'science-room-arrow' not in card
     css = (STATIC / "css/analysis.css").read_text()
@@ -306,3 +306,42 @@ def test_environment_card_has_two_median_values_per_room_and_full_hover():
     assert "Qualified windows" in daily and "Low variation" in daily
     assert "showDailyResponseTip" in script
     assert "if(RESPONSE_ROOMS.includes(role))showResponseTip(role,e);else showDailyResponseTip(e)" in script
+
+def test_six_analysis_cards_and_modal_drawers():
+    from html.parser import HTMLParser
+    class IDs(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.elements = {}
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if "id" in attrs:
+                self.elements[attrs["id"]] = tag, attrs
+    layout = IDs()
+    layout.feed((STATIC / "index.html").read_text())
+    assert layout.elements["science-card-grid"][0] == "div"
+    for key, panel in (("combined", "science-combined"), ("equipment", "science-equipment"),
+                       ("comparison", "science-comparison"), ("runs", "science-runs-panel"),
+                       ("quality", "science-quality")):
+        assert layout.elements["science-card-" + key][0] == "section"
+        tag, trigger = layout.elements["science-card-" + key + "-open"]
+        assert tag == "button" and trigger["aria-controls"] == panel
+        assert trigger["aria-haspopup"] == "dialog"
+        tag, tooltip = layout.elements[trigger["aria-describedby"]]
+        assert tooltip["role"] == "tooltip" and "hidden" in tooltip
+        tag, dialog = layout.elements[panel]
+        assert tag == "dialog" and "open" not in dialog
+    for role in ("living_room", "bedroom", "frigidaire"):
+        tag, trigger = layout.elements["science-equipment-" + role]
+        assert tag == "button" and trigger["data-equipment-role"] == role
+        assert trigger["aria-controls"] == "science-equipment"
+    assert layout.elements["science-run-drawer"][0] == "dialog"
+    script = (STATIC / "js/views/scientific-analysis.js").read_text()
+    cards = script.split("// Compact analysis cards:", 1)[1].split("function renderSource", 1)[0]
+    assert "fetch(" not in cards
+    assert "drawer.showModal()" in cards
+    assert "if(key==='runs'&&!runLoading)loadRuns(runOffset)" in cards
+    assert "applyEquipmentFilter()" in cards
+    assert "data(source)?.coverage?.coverage_pct" in cards
+    assert "run_count" in cards
+    assert "Reports overlap; do not add these counts" in cards

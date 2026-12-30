@@ -1,3 +1,4 @@
+import {bindForecastAnalysis,loadForecastAnalysis} from './forecast-analysis.js';
 import {el,localTime} from '../components/formatting.js';
 
 const $=id=>document.getElementById(id);
@@ -277,7 +278,7 @@ function states(parent,m){
 function fans(){
  fill('science-fans','joint',(p,d)=>{
   for(const r of ['living_room','bedroom']){
-   const m=d.meters?.[r]||{},run=m.runs||{},s=m.schedule||{},c=el('section',undefined,'card');c.append(el('h2',DEVICE[r]));
+   const m=d.meters?.[r]||{},run=m.runs||{},s=m.schedule||{},c=el('section',undefined,'card');c.dataset.meterRole=r;c.append(el('h2',DEVICE[r]));
    metric(c,'Median running power',num(m.median_running_sample_power_w,2,'W'));metric(c,'Running duty',pct(m.duty_pct));metric(c,'Recorded running time',hours(m.active_hours));metric(c,'Observed energy',kw(m.energy_kwh));metric(c,'Observed estimated cost',cost(m.cost_usd,3));metric(c,'Cost per 24 observed hours',cost(m.cost_per_24_observed_hours,3));metric(c,'Meter coverage',pct(m.coverage_pct)+' · '+hours(m.observed_hours));metric(c,'Complete / partial runs',num(run.complete_runs,0)+' / '+num(run.partial_runs,0));metric(c,'Median complete-run duration',num(run.median_duration_minutes,1,'min'));metric(c,'Median complete-run energy',wh(run.median_energy_wh));
    const detail=sub(c,'Measured states and schedule');states(detail,m);metric(detail,'Latest recorded configuration',s.latest_configuration?num(s.latest_configuration.on_minutes,0,'min')+' on / '+num(s.latest_configuration.off_minutes,0,'min')+' off · rev '+clean(s.latest_configuration.revision):'—');metric(detail,'Comparable schedule time',hours(s.comparable_hours));metric(detail,'Measured relay match',pct(s.relay_match_pct));metric(detail,'Known excluded override/recovery',hours(s.known_override_or_recovery_excluded_hours));detail.append(point(s.limitations||'No qualifying schedule comparison.'));
    const bins=Object.entries(m.running_sample_power_1w_bins||{});if(bins.length){const b=sub(c,'Running power distribution');table(b,['Power bin','Samples'],bins.map(([key,n])=>[(key==='101'?'≥101':key)+' W',num(n,0)]));b.append(point('One-watt measured sample bins; sample counts, not elapsed hours.'))}
@@ -356,7 +357,7 @@ let selectedHours=24,epoch=0,loading=false,lastFetch=0,abort=null;
 let runSerial=0,runOffset=0,runNext=null,runLoading=false,runAbort=null,drawerTrigger=null;
 const PAGE_SIZE=25;
 function closeDrawer(restoreFocus=true){
- const drawer=$('science-run-drawer');if(drawer.hidden)return;drawer.hidden=true;
+ const drawer=$('science-run-drawer');if(!drawer.open)return;drawer.close();
  if(restoreFocus&&drawerTrigger?.isConnected)drawerTrigger.focus();
  drawerTrigger=null;
 }
@@ -413,6 +414,7 @@ function placeResponseTip(tip,e,trigger){
 }
 function showResponseTip(role,e){
  if(responseDrawer().open||$('tab-analysis').hidden)return;
+ hideSummaryTips();
  const tip=$('science-room-tip-'+role);
  if(!tip.hidden)return;
  hideResponseTips();renderResponseTip(role);
@@ -420,6 +422,7 @@ function showResponseTip(role,e){
 }
 function showDailyResponseTip(e){
  if(responseDrawer().open||$('tab-analysis').hidden)return;
+ hideSummaryTips();
  const tip=$('science-today-tip');
  if(!tip.hidden)return;
  hideResponseTips();renderDailyResponseCard();
@@ -613,6 +616,156 @@ function bindResponseCards(){
  for(const b of document.querySelectorAll('[data-tab]'))if(b.dataset.tab!=='analysis')b.addEventListener('click',()=>{hideResponseTips();if(drawer.open)drawer.close()});
 }
 
+// Compact analysis cards: only cached aggregates are read here; opening a
+// drawer does not run another scientific calculation or fetch another report.
+const CARD_PANELS={combined:'science-combined',equipment:'science-equipment',comparison:'science-comparison',runs:'science-runs-panel',quality:'science-quality'};
+let equipmentRole=null;
+function equipmentStats(role){
+ const d=data(role==='frigidaire'?'frig':'joint'),m=d?.meters?.[role]||{};
+ if(role==='frigidaire')return {power:d?.cycles?.median_running_power_w,duty:d?.energy?.compressor_duty_pct,energy:d?.energy?.recorded_nonnegative_counter_increase_kwh,cost:d?.energy?.estimated_total_cost_usd,coverage:d?.coverage?.coverage_pct,complete:d?.cycles?.complete_runs,partial:d?.cycles?.partial_runs};
+ return {power:m.median_running_sample_power_w,duty:m.duty_pct,energy:m.energy_kwh,cost:m.cost_usd,coverage:m.coverage_pct,complete:m.runs?.complete_runs,partial:m.runs?.partial_runs};
+}
+function equipmentRows(role){
+ const v=equipmentStats(role);
+ return [['Median running power',num(v.power,2,'W')],[role==='frigidaire'?'Compressor duty':'Running duty',pct(v.duty)],['Observed energy',kw(v.energy)],['Estimated cost',cost(v.cost,3)],['Meter coverage',pct(v.coverage)],['Complete / partial runs',num(v.complete,0)+' / '+num(v.partial,0)]];
+}
+function observedRange(rows,key,format){
+ const values=rows.map(r=>r[key]).filter(finite);
+ if(!values.length)return '—';
+ const lo=Math.min(...values),hi=Math.max(...values);
+ return lo===hi?format(lo):format(lo)+' – '+format(hi);
+}
+function cardStatus(source){
+ const st=sourceState[source],r=st.report;
+ if(st.error)return data(source)?'Read failed · retained snapshot':'Read failed';
+ if(!r)return 'Awaiting snapshot';
+ if(r.stale)return 'Stale snapshot';
+ if(r.cache_status==='attention'||r.last_error)return 'Worker attention';
+ return r.status==='observed'?'Observed':titleCase(r.status);
+}
+function renderSummaryCards(){
+ const j=data('joint'),f=data('frig'),t=j?.combined?.total||{},settingsRows=arr(j?.combined?.by_setting);
+ const set=(id,value)=>{$('science-card-'+id).textContent=value};
+ for(const key of Object.keys(CARD_PANELS)){
+  set(key+'-period',periodLabel(selectedHours)+(key==='comparison'?' · by Frigidaire setting':''));
+  const drawer=$(CARD_PANELS[key]);
+  drawer.querySelector('[data-science-drawer-period]').textContent=periodLabel(selectedHours)+' · observed data';
+ }
+ set('energy',kw(t.energy_kwh));set('cost',cost(t.cost_usd));set('normalized-cost',cost(t.cost_per_24_observed_hours));set('fan-share',pct(t.fan_energy_share_pct));
+ for(const role of ROLES){
+  const v=equipmentStats(role);
+  $('science-equipment-power-'+role).textContent=num(v.power,1,'W');
+  $('science-equipment-duty-'+role).textContent=pct(v.duty);
+ }
+ set('setting-count',j&&Array.isArray(j.combined?.by_setting)?num(settingsRows.length,0):'—');
+ set('setting-cost',observedRange(settingsRows,'cost_per_24_observed_hours',cost));
+ set('setting-band',observedRange(settingsRows,'both_rooms_in_baseline_pct',pct));
+ set('joint-runs',num(j?.run_count,0));set('frig-runs',num(f?.run_count,0));
+ for(const source of ['joint','frig']){
+  set(source+'-coverage',pct(data(source)?.coverage?.coverage_pct));
+  const status=$('science-card-'+source+'-status');status.textContent=cardStatus(source);status.classList.toggle('attention',needsAttention(sourceState[source]));
+ }
+ for(const key of Object.keys(CARD_PANELS))if(!$('science-card-'+key+'-tip').hidden)renderCardTip(key);
+ for(const role of ROLES)if(!$('science-equipment-tip-'+role).hidden)renderCardTip('equipment',role);
+ applyEquipmentFilter();
+}
+function hideSummaryTips(){
+ for(const key of Object.keys(CARD_PANELS))$('science-card-'+key+'-tip').hidden=true;
+ for(const role of ROLES)$('science-equipment-tip-'+role).hidden=true;
+}
+function renderCardTip(key,role=null){
+ const card=$('science-card-'+key+'-open'),tip=role?$('science-equipment-tip-'+role):$('science-card-'+key+'-tip');
+ const j=data('joint'),f=data('frig'),t=j?.combined?.total||{};
+ tip.replaceChildren(el('strong',(role?DEVICE[role]:card.textContent)+' · '+periodLabel(selectedHours)));
+ const rows=items=>{for(const [label,value] of items)metric(tip,label,value)};
+ const attention=sources=>{for(const source of sources)if(needsAttention(sourceState[source]))tip.append(point(titles[source]+': '+cardStatus(source),'panel-note warn'))};
+ if(key==='combined'){
+  rows([['Common meter coverage',pct(j?.coverage?.coverage_pct)],['Observed hours',hours(t.observed_hours)],['Energy',kw(t.energy_kwh)],['Estimated cost',cost(t.cost_usd)],['Cost / 24 observed h',cost(t.cost_per_24_observed_hours)],['Combined Vornado share',pct(t.fan_energy_share_pct)]]);
+  for(const r of ROLES)metric(tip,DEVICE[r],kw(t.energy_kwh_by_device?.[r]));
+  attention(['joint']);
+ }else if(key==='equipment'){
+  for(const r of role?[role]:ROLES){
+   if(role)rows(equipmentRows(r));
+   else metric(tip,DEVICE[r],kw(equipmentStats(r).energy)+' · '+cost(equipmentStats(r).cost,3));
+  }
+  tip.append(point('Independent meter intervals; not directly additive to common totals.'));
+  attention(role?[role==='frigidaire'?'frig':'joint']:['joint','frig']);
+ }else if(key==='comparison'){
+  const groups=arr(j?.combined?.by_setting);
+  if(!groups.length)tip.append(point('No qualifying setting comparisons.'));
+  for(const r of groups){
+   metric(tip,clean(r.setting),cost(r.cost_per_24_observed_hours)+' / 24h');
+   metric(tip,'Common hours · both rooms in baseline',hours(r.observed_hours)+' · '+pct(r.both_rooms_in_baseline_pct));
+  }
+  tip.append(point('Observed comparisons, not forecasts or recommendations.'));
+  attention(['joint']);
+ }else if(key==='runs'){
+  rows([['Joint run records',num(j?.run_count,0)],['Frigidaire run records',num(f?.run_count,0)],['Frigidaire complete / partial',num(f?.cycles?.complete_runs,0)+' / '+num(f?.cycles?.partial_runs,0)]]);
+  tip.append(point('Reports overlap; do not add these counts.'));
+  attention(['joint','frig']);
+ }else{
+  for(const source of ['joint','frig']){
+   const v=data(source)?.coverage||{};
+   rows([[titles[source],cardStatus(source)],['Observed coverage',pct(v.coverage_pct)+' · '+hours(v.observed_hours)],['Recorded gaps',num(v.gap_count,0)]]);
+  }
+ }
+ return tip;
+}
+function applyEquipmentFilter(){
+ const fans=$('science-fans'),frig=$('science-frig');
+ fans.hidden=equipmentRole==='frigidaire';frig.hidden=Boolean(equipmentRole&&equipmentRole!=='frigidaire');
+ for(const card of fans.querySelectorAll('[data-meter-role]'))card.hidden=Boolean(equipmentRole&&card.dataset.meterRole!==equipmentRole);
+}
+function openAnalysisCard(key,trigger,role=null){
+ const drawer=$(CARD_PANELS[key]);if(drawer.open)return;
+ hideResponseTips();hideSummaryTips();
+ equipmentRole=key==='equipment'?role:null;applyEquipmentFilter();
+ if(key==='equipment')$('science-equipment-title').textContent=role?DEVICE[role]+' · Equipment analysis':'Equipment analysis';
+ for(const d of drawer.querySelectorAll('details'))d.open=false;
+ drawer.showModal();drawer.querySelector('[data-science-close]').focus({preventScroll:true});drawer.scrollTop=0;
+ if(key==='runs'&&!runLoading)loadRuns(runOffset);
+ // Native dialog restores focus to the invoking button; for a card-body
+ // click the explicit trigger ensures the same keyboard return target.
+ drawer._scienceTrigger=trigger;
+}
+function bindSummaryCards(){
+ for(const [key,id] of Object.entries(CARD_PANELS)){
+  const card=$('science-card-'+key),trigger=$('science-card-'+key+'-open'),drawer=$(id);
+  const show=(e,role=null)=>{
+   if($('tab-analysis').hidden||document.querySelector('#tab-analysis dialog[open]'))return;
+   const tip=role?$('science-equipment-tip-'+role):$('science-card-'+key+'-tip');
+   if(!tip.hidden)return;
+   hideResponseTips();hideSummaryTips();renderCardTip(key,role);
+   placeResponseTip(tip,e,role?$('science-equipment-'+role):trigger);
+  };
+  card.addEventListener('pointerover',e=>show(e,e.target.closest('[data-equipment-role]')?.dataset.equipmentRole||null));
+  card.addEventListener('pointerleave',hideSummaryTips);
+  trigger.addEventListener('focus',e=>show(e));
+  trigger.addEventListener('blur',hideSummaryTips);
+  trigger.addEventListener('click',()=>openAnalysisCard(key,trigger));
+  card.addEventListener('click',e=>{if(!e.target.closest('button'))openAnalysisCard(key,trigger)});
+  if(key==='equipment')for(const role of ROLES){
+   const button=$('science-equipment-'+role);
+   button.addEventListener('focus',e=>show(e,role));button.addEventListener('blur',hideSummaryTips);
+   button.addEventListener('click',()=>openAnalysisCard(key,button,role));
+  }
+  drawer.querySelector('[data-science-close]').addEventListener('click',()=>drawer.close());
+  drawer.addEventListener('close',()=>{
+   if(key==='runs'){runSerial++;runAbort?.abort();runLoading=false;closeDrawer(false)}
+   if(key==='equipment'){equipmentRole=null;applyEquipmentFilter()}
+   if(!$('tab-analysis').hidden)drawer._scienceTrigger?.focus({preventScroll:true});
+   drawer._scienceTrigger=null;hideSummaryTips();
+  });
+ }
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')hideSummaryTips()});
+ window.addEventListener('resize',hideSummaryTips);
+ for(const b of document.querySelectorAll('[data-tab]'))if(b.dataset.tab!=='analysis')b.addEventListener('click',()=>{
+  hideSummaryTips();closeDrawer(false);
+  for(const id of Object.values(CARD_PANELS))if($(id).open)$(id).close();
+ });
+ renderSummaryCards();
+}
+
 function renderSource(source){
  if(source==='joint'){combined();fans();comparison();cycles();renderBehavior()}else{frig();settings()}
 }
@@ -632,13 +785,14 @@ async function loadSource(source,generation,requested,signal,force){
   changed=!st.report||st.report.revision!==d.revision||st.report.status!==d.status||Boolean(st.error&&!st.report);
   st.report=d;st.error=null;
  }catch(e){if(generation!==epoch||signal.aborted)return false;changed=!st.report;st.error=e.message||String(e)}
- renderWarnings();if(changed)renderSource(source);
+ renderWarnings();if(changed)renderSource(source);renderSummaryCards();
  if(source==='joint'){if(!changed)renderDailyResponseCard();if(responseDrawer().open)renderResponseStatus();}
  return changed;
 }
 export async function loadScientificAnalysis({automatic=false,force=false}={}){
  if($('tab-analysis').hidden)return;
  if(document.hidden)return;
+ loadForecastAnalysis({automatic,force});
  const requested=Number($('science-hours').value);
  const changed=requested!==selectedHours;
  if(automatic&&!changed){
@@ -646,14 +800,14 @@ export async function loadScientificAnalysis({automatic=false,force=false}={}){
   if(loading||Date.now()-lastFetch<(requested===24||unsettled?55000:295000))return;
  }
  if(loading&&!changed)return;
- if(changed){selectedHours=requested;abort?.abort();for(const source of ['joint','frig'])sourceState[source]={};invalidateRuns();for(const source of ['joint','frig'])renderSource(source);renderWarnings();quality()}
+ if(changed){selectedHours=requested;abort?.abort();for(const source of ['joint','frig'])sourceState[source]={};invalidateRuns();for(const source of ['joint','frig'])renderSource(source);renderWarnings();quality();renderSummaryCards()}
  const generation=++epoch;abort?.abort();abort=new AbortController();const signal=abort.signal;
  loading=true;lastFetch=Date.now();
  const results=await Promise.allSettled(['joint','frig'].map(source=>loadSource(source,generation,requested,signal,force)));
  if(generation!==epoch)return;
  loading=false;
  if(results.some(x=>x.status==='rejected'))console.error('Scientific view rendering failed',results);
- quality();renderWarnings();
+ quality();renderWarnings();renderSummaryCards();
  if(responseDrawer().open)loadResponseChange({automatic:true});
  const idx=$('science-run-source').value==='joint'?0:1;
  if(results[idx]?.status==='fulfilled'&&results[idx].value){invalidateRuns()}
@@ -681,7 +835,7 @@ function openRun(r,source,revision,trigger){
   if(!v)continue;heading(p,label);metric(p,'Overlap coverage',pct(v.coverage_pct));metric(p,'Joint energy',wh(v.energy_wh));if(v.estimated_cost_usd!=null)metric(p,'Joint cost',cost(v.estimated_cost_usd,4));if(v.duration_minutes!=null)metric(p,'Full cycle duration',num(v.duration_minutes,2,'min'));metric(p,'Living room fan running',pct(v.living_room_running_pct));metric(p,'Bedroom fan running',pct(v.bedroom_running_pct));metric(p,'Fan pattern',clean(v.fan_pattern));metric(p,'Qualified for comparison',v.eligible_for_comparison==null?'—':v.eligible_for_comparison?'Yes':'No');for(const role of ROLES)metric(p,DEVICE[role]+' energy',wh(v.energy_wh_by_device?.[role]));
  }
  if(r.full_cycle){heading(p,'Frigidaire full cycle');metric(p,'Duration',num(r.full_cycle.duration_minutes,2,'min'));metric(p,'Energy',wh(r.full_cycle.energy_wh));metric(p,'Estimated cost',cost(r.full_cycle.cost_usd,4))}
- $('science-run-drawer').hidden=false;$('science-run-drawer').scrollTop=0;$('science-run-close').focus();
+ $('science-run-drawer').showModal();$('science-run-close').focus({preventScroll:true});$('science-run-drawer').scrollTop=0;
 }
 async function loadRuns(offset){
  const source=$('science-run-source').value,d=data(source),p=$('science-runs-content');
@@ -718,19 +872,20 @@ async function loadRuns(offset){
  }finally{if(serial===runSerial)runLoading=false}
 }
 export function bindScientificAnalysis(){
+ bindForecastAnalysis();
  bindBaseline();
  $('science-hours').addEventListener('change',()=>loadScientificAnalysis());
  bindResponseCards();
+ bindSummaryCards();
  $('science-comparison-mode').addEventListener('change',comparison);
  $('science-cycle-mode').addEventListener('change',cycles);
- $('science-runs-panel').addEventListener('toggle',()=>{if($('science-runs-panel').open){if(!runLoading)loadRuns(runOffset)}else{runSerial++;runAbort?.abort();runLoading=false;closeDrawer(false)}});
  $('science-run-source').addEventListener('change',()=>{invalidateRuns();loadRuns(0)});
  $('science-runs-prev').addEventListener('click',()=>{if(!runLoading)loadRuns(Math.max(0,runOffset-PAGE_SIZE))});
  $('science-runs-next').addEventListener('click',()=>{if(!runLoading&&runNext!==null)loadRuns(runNext)});
  $('science-run-close').addEventListener('click',()=>closeDrawer());
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('science-run-drawer').hidden)closeDrawer()});
+ $('science-run-drawer').addEventListener('close',()=>{if(drawerTrigger?.isConnected&&$('science-runs-panel').open)drawerTrigger.focus({preventScroll:true});drawerTrigger=null});
  for(const b of document.querySelectorAll('[data-tab]'))if(b.dataset.tab!=='analysis')b.addEventListener('click',()=>closeDrawer(false));
  // Prepare empty sections without contacting the scientific APIs.
- for(const source of ['joint','frig'])renderSource(source);quality();
+ for(const source of ['joint','frig'])renderSource(source);quality();renderSummaryCards();
  invalidateRuns();
 }

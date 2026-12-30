@@ -130,3 +130,54 @@
 .science-response-change{margin:14px 0;background:#142235}
 .science-response-change .history-controls{margin:0 0 8px;font-size:.83rem}
 @media(prefers-reduced-motion:reduce){#science-response-drawer[open]{animation:none}.science-behavior{transition:none}}
+
+/* E4.3 analysis overview: six compact cards, existing tables in modal drawers. */
+.science-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0;align-items:stretch}
+.science-card-grid .science-behavior{width:auto;margin:0}
+.science-summary-card{min-width:0;cursor:pointer;transition:border-color .15s}
+.science-summary-card:hover,.science-summary-card:focus-within{border-color:#71a9dc}
+.science-summary-card h3{font-size:1rem;margin:0 0 6px}
+.science-card-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border-top:1px solid #405268;margin-top:12px;padding-top:10px}
+.science-card-readings .science-today-reading{min-width:0}
+.science-card-note{grid-column:1/-1;margin:0;font-size:.73rem;color:#aebed0}
+.science-card-status{font-size:.73rem;line-height:1.4;color:#aebed0;overflow-wrap:anywhere}
+.science-card-status.attention{color:#ffdb9a}
+.science-equipment-grid{grid-column:1/-1;min-width:0}
+.science-equipment-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.8fr);gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid #304055}
+.science-equipment-row:last-child{border-bottom:0}
+.science-equipment-row>strong{font-size:.8rem;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.science-equipment-row .science-room-icon{justify-content:flex-start;font-size:.73rem;padding:5px;gap:3px}
+.science-equipment-row .science-room-icon svg{width:17px;height:17px}
+.science-equipment-labels{font-size:.7rem;color:#aebed0;text-align:right;padding-top:0}
+.science-equipment-labels span:first-child{text-align:left}
+#science-card-comparison .science-card-readings>*:first-child{grid-column:1/-1}
+.science-detail-drawer,#science-run-drawer.science-detail-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(800px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;overflow:auto;background:#1c2b3e;color:#eaf0f7;border:0;border-left:1px solid #52667c;padding:16px;box-shadow:0 8px 32px #0009}
+.science-detail-drawer:not([open]){display:none}
+.science-detail-drawer[open]{animation:workspace-slide .2s ease-out}
+.science-detail-drawer::backdrop{background:#0b1424a0}
+.science-detail-drawer .workspace-header{position:sticky;top:-16px;padding:12px 0;margin-bottom:8px;background:#1c2b3e;z-index:3}
+.science-detail-drawer .workspace-header h2{margin:0;font-size:1.15rem}
+.science-detail-drawer .metric span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+.science-detail-drawer .science-drawer-body>[hidden],.science-detail-drawer [hidden]{display:none!important}
+.science-detail-drawer .science-drawer-body{min-width:0}
+.science-detail-drawer .science-grid:empty{display:none}
+@media(max-width:1000px){.science-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:590px){.science-card-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.science-detail-drawer[open]{animation:none}.science-summary-card{transition:none}}
+/* Align comparable room values even when one caption wraps first. */
+.science-card-grid .science-today-room .science-today-reading:first-of-type>span,
+#science-card-runs .science-today-reading>span{min-height:2.6em}
+
+/* E4.5b: same compact card, room hover and sliding detail conventions. */
+#forecast-card .science-today-room{gap:8px}
+#forecast-card .science-today-reading:first-of-type>span{min-height:0}
+#forecast-card .science-card-status{font-size:.67rem;overflow-wrap:anywhere}
+.forecast-detail{margin-bottom:14px;min-width:0}
+.forecast-chart{margin:12px 0;background:#142235;border:1px solid #304055;border-radius:8px;padding:10px;min-width:0}
+.forecast-chart h4{margin:0 0 5px;font-size:.9rem}
+.forecast-chart svg{display:block;width:100%;height:auto}
+.forecast-legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.73rem;color:#c0d4e9}
+.forecast-legend span{display:inline-flex;align-items:center;gap:5px}
+.forecast-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.forecast-blue{background:#71b5fb}.forecast-orange{background:#ffba72}.forecast-green{background:#74d4a7}
+#forecast-drawer .history-controls{flex-wrap:wrap}

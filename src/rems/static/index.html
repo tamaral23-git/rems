@@ -37,6 +37,7 @@
 <section class="tab-page" id="tab-analysis" hidden>
 <div class="history-controls"><label for="science-hours">Scientific analysis period</label><select id="science-hours"><option value="24">24 hours</option><option value="168">7 days</option><option value="672">28 days</option></select><span class="status off">Observation only</span></div>
 <div id="science-warnings" class="science-snapshots" aria-live="polite" hidden></div>
+<div id="science-card-grid" class="science-card-grid">
 <section id="science-behavior" class="science-behavior zone-card" aria-labelledby="science-behavior-heading">
 <h3 id="science-behavior-heading"><button type="button" id="science-behavior-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="science-response-drawer" aria-describedby="science-today-tip"><span>Environmental behavior</span></button></h3>
 <div id="science-response-summary">
@@ -57,6 +58,62 @@
 <table class="science-today-table" aria-label="Today's environmental response comparison"><thead><tr><th scope="col">Daily response</th><th scope="col">LV</th><th scope="col">BR</th></tr></thead><tbody id="science-response-today-values"></tbody></table>
 <p id="science-today-tip-status" class="panel-note" hidden></p>
 </div></section>
+<section id="science-card-combined" class="zone-card science-summary-card" aria-labelledby="science-card-combined-heading">
+<h3 id="science-card-combined-heading"><button type="button" id="science-card-combined-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="science-combined" aria-describedby="science-card-combined-tip">Combined operational performance</button></h3>
+<p class="science-today-label" id="science-card-combined-period">Selected period</p>
+<div class="science-card-readings"><div class="science-today-reading"><span>Common meter energy</span><strong id="science-card-energy">—</strong></div><div class="science-today-reading"><span>Estimated common cost</span><strong id="science-card-cost">—</strong></div><div class="science-today-reading"><span>Cost / 24 observed h</span><strong id="science-card-normalized-cost">—</strong></div><div class="science-today-reading"><span>Vornado energy share</span><strong id="science-card-fan-share">—</strong></div></div>
+<div id="science-card-combined-tip" class="science-room-tip" role="tooltip" hidden></div></section>
+<section id="science-card-equipment" class="zone-card science-summary-card" aria-labelledby="science-card-equipment-heading">
+<h3 id="science-card-equipment-heading"><button type="button" id="science-card-equipment-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="science-equipment" aria-describedby="science-card-equipment-tip">Equipment analysis</button></h3>
+<p class="science-today-label" id="science-card-equipment-period">Selected period</p>
+<div class="science-card-readings"><div class="science-equipment-grid"><div class="science-equipment-row science-equipment-labels"><span>Device</span><span>Run power</span><span>Duty</span></div><div class="science-equipment-row">
+<button type="button" id="science-equipment-living_room" class="science-room-icon resource-icon" data-equipment-role="living_room" aria-label="LV Vornado analysis" aria-haspopup="dialog" aria-controls="science-equipment" aria-describedby="science-equipment-tip-living_room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c-8-1-8-9-3-9 4 0 4 5 3 9m0 0c5-6 12-2 9 3-2 4-7 1-9-3m0 0c3 7-3 12-7 8-3-3 1-7 7-8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg><span>LV Vornado</span></button>
+<strong id="science-equipment-power-living_room">—</strong><strong id="science-equipment-duty-living_room">—</strong>
+<div id="science-equipment-tip-living_room" class="science-room-tip" role="tooltip" hidden></div></div><div class="science-equipment-row">
+<button type="button" id="science-equipment-bedroom" class="science-room-icon resource-icon" data-equipment-role="bedroom" aria-label="BR Vornado analysis" aria-haspopup="dialog" aria-controls="science-equipment" aria-describedby="science-equipment-tip-bedroom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c-8-1-8-9-3-9 4 0 4 5 3 9m0 0c5-6 12-2 9 3-2 4-7 1-9-3m0 0c3 7-3 12-7 8-3-3 1-7 7-8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg><span>BR Vornado</span></button>
+<strong id="science-equipment-power-bedroom">—</strong><strong id="science-equipment-duty-bedroom">—</strong>
+<div id="science-equipment-tip-bedroom" class="science-room-tip" role="tooltip" hidden></div></div><div class="science-equipment-row">
+<button type="button" id="science-equipment-frigidaire" class="science-room-icon resource-icon" data-equipment-role="frigidaire" aria-label="Frigidaire analysis" aria-haspopup="dialog" aria-controls="science-equipment" aria-describedby="science-equipment-tip-frigidaire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13zM9 16c0 2 1 3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Frigidaire</span></button>
+<strong id="science-equipment-power-frigidaire">—</strong><strong id="science-equipment-duty-frigidaire">—</strong>
+<div id="science-equipment-tip-frigidaire" class="science-room-tip" role="tooltip" hidden></div></div></div></div>
+<div id="science-card-equipment-tip" class="science-room-tip" role="tooltip" hidden></div></section>
+<section id="science-card-comparison" class="zone-card science-summary-card" aria-labelledby="science-card-comparison-heading">
+<h3 id="science-card-comparison-heading"><button type="button" id="science-card-comparison-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="science-comparison" aria-describedby="science-card-comparison-tip">Operating configuration comparison</button></h3>
+<p class="science-today-label" id="science-card-comparison-period">Selected period</p>
+<div class="science-card-readings"><div class="science-today-reading"><span>Observed setting groups</span><strong id="science-card-setting-count">—</strong></div><div class="science-today-reading"><span>Cost / 24 observed h</span><strong id="science-card-setting-cost">—</strong></div><div class="science-today-reading"><span>Both rooms in baseline</span><strong id="science-card-setting-band">—</strong></div></div>
+<div id="science-card-comparison-tip" class="science-room-tip" role="tooltip" hidden></div></section>
+<section id="science-card-runs" class="zone-card science-summary-card" aria-labelledby="science-card-runs-heading">
+<h3 id="science-card-runs-heading"><button type="button" id="science-card-runs-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="science-runs-panel" aria-describedby="science-card-runs-tip">Individual observed runs</button></h3>
+<p class="science-today-label" id="science-card-runs-period">Selected period</p>
+<div class="science-card-readings"><div class="science-today-reading"><span>Joint equipment records</span><strong id="science-card-joint-runs">—</strong></div><div class="science-today-reading"><span>Frigidaire compressor records</span><strong id="science-card-frig-runs">—</strong></div><p class="science-card-note">Separate reports · overlapping records</p></div>
+<div id="science-card-runs-tip" class="science-room-tip" role="tooltip" hidden></div></section>
+<section id="science-card-quality" class="zone-card science-summary-card" aria-labelledby="science-card-quality-heading">
+<h3 id="science-card-quality-heading"><button type="button" id="science-card-quality-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="science-quality" aria-describedby="science-card-quality-tip">Scientific data quality</button></h3>
+<p class="science-today-label" id="science-card-quality-period">Selected period</p>
+<div class="science-card-readings"><div class="science-today-reading"><span>Common meter coverage</span><strong id="science-card-joint-coverage">—</strong><small id="science-card-joint-status" class="science-card-status">Awaiting snapshot</small></div><div class="science-today-reading"><span>Frigidaire meter coverage</span><strong id="science-card-frig-coverage">—</strong><small id="science-card-frig-status" class="science-card-status">Awaiting snapshot</small></div></div>
+<div id="science-card-quality-tip" class="science-room-tip" role="tooltip" hidden></div></section>
+<section id="forecast-card" class="zone-card science-summary-card" aria-labelledby="forecast-heading">
+<h3 id="forecast-heading"><button type="button" id="forecast-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="forecast-drawer" aria-describedby="forecast-tip">Environmental forecasting</button></h3>
+<p class="science-today-label" id="forecast-card-status" aria-live="polite">Awaiting forecasts</p>
+<div class="science-today-columns">
+<div class="science-today-room">
+<button type="button" id="forecast-room-living_room" data-forecast-room="living_room" class="science-room-icon resource-icon" aria-label="Living room forecast" aria-haspopup="dialog" aria-controls="forecast-drawer" aria-describedby="forecast-tip-living_room"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v11H3zM9 21v-8h6v8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Living room</span></button>
+<div class="science-today-reading"><span>2 h temperature</span><strong id="forecast-temp-living_room">—</strong></div>
+<div class="science-today-reading"><span>2 h absolute humidity</span><strong id="forecast-ah-living_room">—</strong></div>
+<small class="science-card-status" id="forecast-issued-living_room"></small>
+<div class="science-room-tip" id="forecast-tip-living_room" role="tooltip" hidden></div>
+</div>
+<div class="science-today-room">
+<button type="button" id="forecast-room-bedroom" data-forecast-room="bedroom" class="science-room-icon resource-icon" aria-label="Bedroom forecast" aria-haspopup="dialog" aria-controls="forecast-drawer" aria-describedby="forecast-tip-bedroom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v11H3zM9 21v-8h6v8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Bedroom</span></button>
+<div class="science-today-reading"><span>2 h temperature</span><strong id="forecast-temp-bedroom">—</strong></div>
+<div class="science-today-reading"><span>2 h absolute humidity</span><strong id="forecast-ah-bedroom">—</strong></div>
+<small class="science-card-status" id="forecast-issued-bedroom"></small>
+<div class="science-room-tip" id="forecast-tip-bedroom" role="tooltip" hidden></div>
+</div>
+</div><div id="forecast-tip" class="science-room-tip" role="tooltip" hidden></div>
+</section>
+</div>
+<dialog id="forecast-drawer" class="science-detail-drawer" aria-labelledby="forecast-drawer-title"><div class="workspace-header"><h2 id="forecast-drawer-title">Environmental forecasting</h2><button type="button" id="forecast-close" autofocus>Close</button></div><p class="panel-note" id="forecast-drawer-period"></p><div class="science-drawer-body" id="forecast-drawer-body"></div></dialog>
 <dialog id="science-response-drawer" aria-labelledby="science-response-title">
 <div class="workspace-header"><h2 id="science-response-title">Environmental behavior</h2><button type="button" id="science-response-close" autofocus>Close</button></div>
 <p id="science-response-status" class="panel-note" role="status"></p>
@@ -68,16 +125,16 @@
 </section>
 <div id="science-response-content"></div>
 </dialog>
-<details class="panel science-panel" id="science-combined"><summary>Combined operational performance</summary><div class="panel-body" id="science-combined-content"></div></details>
-<details class="panel science-panel" id="science-equipment"><summary>Equipment analysis</summary><div class="panel-body"><div id="science-fans" class="science-grid"></div><div id="science-frig"></div></div></details>
-<details class="panel science-panel" id="science-comparison"><summary>Operating configuration comparison</summary><div class="panel-body">
+<dialog class="science-detail-drawer" id="science-combined" aria-labelledby="science-combined-title"><div class="workspace-header"><h2 id="science-combined-title">Combined operational performance</h2><button type="button" data-science-close autofocus>Close</button></div><p class="panel-note" data-science-drawer-period></p><div class="science-drawer-body" id="science-combined-content"></div></dialog>
+<dialog class="science-detail-drawer" id="science-equipment" aria-labelledby="science-equipment-title"><div class="workspace-header"><h2 id="science-equipment-title">Equipment analysis</h2><button type="button" data-science-close autofocus>Close</button></div><p class="panel-note" data-science-drawer-period></p><div class="science-drawer-body"><div id="science-fans" class="science-grid"></div><div id="science-frig"></div></div></dialog>
+<dialog class="science-detail-drawer" id="science-comparison" aria-labelledby="science-comparison-title"><div class="workspace-header"><h2 id="science-comparison-title">Operating configuration comparison</h2><button type="button" data-science-close autofocus>Close</button></div><p class="panel-note" data-science-drawer-period></p><div class="science-drawer-body">
 <div class="history-controls"><label for="science-comparison-mode">Compare by</label><select id="science-comparison-mode"><option value="by_setting">Frigidaire setting</option><option value="by_fan_pattern">Vornado operation</option><option value="by_setting_and_fans">Setting and Vornado operation</option><option value="by_frigidaire_cloud_state">Frigidaire reported state</option><option value="by_local_time_block">Setting and local time block</option><option value="by_operating_state">Measured equipment states</option></select></div><div id="science-comparison-content"></div>
 <details class="science-subpanel"><summary>Compressor runs and full cycles</summary><div class="history-controls"><label for="science-cycle-mode">Compare</label><select id="science-cycle-mode"><option value="full_cycle_comparison">Full cycles</option><option value="compressor_run_comparison">Compressor runs</option></select></div><div id="science-cycles-content"></div></details>
-<details class="science-subpanel"><summary>Frigidaire settings and starting conditions</summary><div id="science-settings-content"></div></details></div></details>
-<details class="panel science-panel" id="science-runs-panel"><summary>Individual observed runs</summary><div class="panel-body">
-<div class="history-controls"><label for="science-run-source">Report</label><select id="science-run-source"><option value="joint">Joint · all equipment</option><option value="frig">Frigidaire · detailed cycles</option></select><button id="science-runs-prev" type="button" disabled>Previous</button><button id="science-runs-next" type="button" disabled>Next</button><span id="science-runs-count" class="muted" aria-live="polite"></span></div><div id="science-runs-content"></div></div></details>
-<details class="panel science-panel" id="science-quality"><summary>Scientific data quality</summary><div class="panel-body" id="science-quality-content"></div></details>
-<aside id="science-run-drawer" aria-label="Observed run details" hidden><div class="workspace-header"><h2 id="science-run-title">Observed run</h2><button id="science-run-close" type="button">Close</button></div><div id="science-run-detail"></div></aside>
+<details class="science-subpanel"><summary>Frigidaire settings and starting conditions</summary><div id="science-settings-content"></div></details></div></dialog>
+<dialog class="science-detail-drawer" id="science-runs-panel" aria-labelledby="science-runs-panel-title"><div class="workspace-header"><h2 id="science-runs-panel-title">Individual observed runs</h2><button type="button" data-science-close autofocus>Close</button></div><p class="panel-note" data-science-drawer-period></p><div class="science-drawer-body">
+<div class="history-controls"><label for="science-run-source">Report</label><select id="science-run-source"><option value="joint">Joint · all equipment</option><option value="frig">Frigidaire · detailed cycles</option></select><button id="science-runs-prev" type="button" disabled>Previous</button><button id="science-runs-next" type="button" disabled>Next</button><span id="science-runs-count" class="muted" aria-live="polite"></span></div><div id="science-runs-content"></div></div></dialog>
+<dialog class="science-detail-drawer" id="science-quality" aria-labelledby="science-quality-title"><div class="workspace-header"><h2 id="science-quality-title">Scientific data quality</h2><button type="button" data-science-close autofocus>Close</button></div><p class="panel-note" data-science-drawer-period></p><div class="science-drawer-body" id="science-quality-content"></div></dialog>
+<dialog id="science-run-drawer" class="science-detail-drawer" aria-labelledby="science-run-title"><div class="workspace-header"><h2 id="science-run-title">Observed run</h2><button id="science-run-close" type="button">Close</button></div><div id="science-run-detail"></div></dialog>
 
 </section>
 <section class="tab-page" id="tab-energy" hidden>
@@ -91,6 +148,12 @@
 <section class="tab-page" id="tab-devices" hidden><div class="panel"><div class="panel-body"><h2>Device Management</h2><p>Read-only inventory and capability inspection. Discovery does not authorize control.</p><button id="dm-refresh" type="button">Refresh inventory</button><p id="dm-overview"></p><div id="dm-reporting"></div><div id="dm-inventory"></div><section id="dm-resource-presentation" aria-label="Resource architecture and history"></section><details id="dm-discovery-panel"><summary>Discovered devices</summary><h3>Manual Shelly discovery</h3><label for="dm-host">Private IPv4 address</label> <input id="dm-host" placeholder="192.168.1.105"><button id="dm-probe" type="button">Inspect device</button><p id="dm-message" role="status"></p><div id="dm-discoveries"></div></details></div></div></section>
 <section class="tab-page" id="tab-system" hidden>
 <div class="panel"><div class="panel-body"><strong>Scientific processing</strong><p id="scientific-status" class="system-subtext">Awaiting status</p></div></div>
+<div class="panel"><div class="panel-body">
+<div class="status-row"><strong>Environmental forecasting</strong><span id="forecast-health" class="system-health off" role="status">Awaiting status</span></div>
+<p id="forecast-status" class="system-subtext">Awaiting status</p>
+<p id="forecast-resources" class="system-subtext"></p>
+<p id="forecast-training" class="system-subtext"></p>
+</div></div>
 <details class="panel" id="meter-recovery-panel" open><summary>Automatic meter recovery</summary><div class="panel-body"><p id="meter-recovery-summary" class="panel-note">Awaiting data</p><div id="meter-recovery-history"></div></div></details><div class="panel" id="router-panel"><div class="panel-body ui-pad-top">
 <div class="status-row"><strong>Router / WAN</strong><span id="router-state" class="system-health off" role="status">Awaiting check</span></div>
 <div class="grid ui-margin-top">
