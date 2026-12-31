@@ -17,12 +17,14 @@ import sqlite3
 import time
 
 from . import model_conditions as c
+from . import observation_pairing as pairing
+from . import environmental_objectives as objectives
 from . import model_multivariable as m
 from .model_benchmark import compare
 from .production_repository import validate
 from .joint_analysis import MAX_ROWS
 
-VERSION='adaptive-selection-benchmark-v1'
+VERSION='adaptive-selection-benchmark-v2'
 POLICIES=('adaptive_global','adaptive_condition')
 NAMES=('persistence',*c.SPECS)
 MIN_SUPPORT=24
@@ -355,6 +357,7 @@ def evidence_digest(rooms):
 
 
 def build(db_path,config,hours=672,*,end_ms=None,validation_start_ms=None,row_limit=MAX_ROWS):
+    config=objectives.snapshot_config(db_path,config)
     if type(hours) is not int or not 24<=hours<=m.MAX_HOURS:
         raise ValueError('Hours must be 24..672')
     if type(row_limit) is not int or not 1<=row_limit<=MAX_ROWS:
@@ -394,7 +397,8 @@ def build(db_path,config,hours=672,*,end_ms=None,validation_start_ms=None,row_li
                      'calibration_start':m.stamp(cut[-1]),
                      'method':'three expanding chronological selection folds; separate calibration; final refit before frozen outer holdout',
                      'outer_split':'default 75/25' if validation_start_ms is None else 'explicit whole-hour boundary'},
-            'policy':{'baseline':spec['baseline'],'baseline_origin':spec['baseline_origin'],
+            'policy':{'room_pairing':pairing.METHOD,'baseline':spec['baseline'],'baseline_origin':spec['baseline_origin'],
+                      'objective_revision':spec.get('objective_revision'),
                       'horizons_minutes':c.HORIZONS,'candidate_specs':c.SPECS,'primary_regimes':c.PRIMARY,
                       'selection_fraction_boundaries_pct':FRACTIONS,'min_supported_windows':MIN_SUPPORT,
                       'min_support_fraction':MIN_COVERAGE,'min_fold_support':MIN_FOLD_SUPPORT,
@@ -425,6 +429,8 @@ def compact_report(r):
                 rounded(100*e['skill'],2) if e and e['skill'] is not None else None,
                 e['positive_folds'] if e else 0]
     out={k:v for k,v in r.items() if k not in ('rooms','policy')}
+    out['objective_revision']=r['policy'].get('objective_revision')
+    out['baseline']=r['policy'].get('baseline')
     out['source']={k:v for k,v in r['source'].items() if k not in ('stream_receipts','room_sensors','fan_mappings')}
     out['selection_columns']=['model','historical_windows','selected_model_supported','historical_skill_pct','positive_folds']
     out['outer_metric_columns']=['temperature_mae','temperature_skill_pct','ah_mae','ah_skill_pct']

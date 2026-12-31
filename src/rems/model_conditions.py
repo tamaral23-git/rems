@@ -17,12 +17,14 @@ from statistics import mean
 import time
 
 from . import model_multivariable as m
+from . import observation_pairing as pairing
+from . import environmental_objectives as objectives
 from .environmental_analytics import psychrometrics
 from .model_benchmark import compare, number
 from .joint_analysis import policy, MAX_ROWS
 from .production_repository import validate
 
-VERSION = 'condition-horizon-benchmark-v1'
+VERSION = 'condition-horizon-benchmark-v2'
 HORIZONS = (30, 60, 120, 240)
 TOL = 5 * m.MINUTE
 MIN_TRAIN, MIN_TEST = m.MIN_TRAIN, m.MIN_TEST
@@ -334,12 +336,13 @@ def room_benchmark(series,weather,meters,cloud,start,end,split,baseline):
     return {'issue_count':len(issues),'missing_issue_count':missing,'issues':issues,'horizons':results}
 
 
-def read_inputs(db,config,start,end,row_limit):
+def read_inputs(db,config,start,end,row_limit,*,room_pairing=pairing.METHOD):
     spec=policy(config); frig=spec['frigidaire']
     reader=m.Reader(db,start,end,row_limit)
     read=reader.stream
     indoor={r:m.Pairs(read(v['device_id'],'temperature_c','C',v['source']),
-                      read(v['device_id'],'relative_humidity_pct','%',v['source']))
+                      read(v['device_id'],'relative_humidity_pct','%',v['source']),
+                      tolerance_ms=pairing.tolerance(v['source'],room_pairing))
             for r,v in frig['room_sensors'].items()}
     if set(indoor)!=set(m.ROOMS):
         raise ValueError('Both room sensors required')
@@ -365,6 +368,7 @@ def read_inputs(db,config,start,end,row_limit):
 
 
 def build(db_path,config,hours=672,*,end_ms=None,row_limit=MAX_ROWS):
+    config=objectives.snapshot_config(db_path,config)
     if type(hours) is not int or not 24<=hours<=m.MAX_HOURS:
         raise ValueError('Hours must be 24..672')
     if type(row_limit) is not int or not 1<=row_limit<=MAX_ROWS:
@@ -403,10 +407,11 @@ def build(db_path,config,hours=672,*,end_ms=None,row_limit=MAX_ROWS):
             'split':{'training_start':m.stamp(start),'validation_start':m.stamp(split),
                      'validation_end':m.stamp(end),'validation_start_ms':split,
                      'method':'75/25 chronological; purge entire target tolerance crossing split; training label received before split'},
-            'policy':{'horizons_minutes':HORIZONS,'target_tolerance_minutes':TOL/m.MINUTE,
+            'policy':{'room_pairing':pairing.METHOD,'horizons_minutes':HORIZONS,'target_tolerance_minutes':TOL/m.MINUTE,
                       'issue':'hourly first timely paired arrival, within first 15m, <=5m measurement age',
                       'target':'nearest actual good pair to issue+horizon within +/-5min, ties earlier, no gap >15min',
                       'baseline':spec['baseline'],'baseline_origin':spec['baseline_origin'],
+                      'objective_revision':spec.get('objective_revision'),
                       'temperature_stable_range_c':.2,'moisture_stable_range_g_m3':.3,
                       'temperature_drift_c_h':.15,'moisture_drift_g_m3_h':.20,
                       'approach_thresholds':[.10,.15],'high_outdoor_moisture_g_m3':2.,

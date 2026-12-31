@@ -32,9 +32,14 @@ def test_scientific_workspace_is_isolated_from_existing_tabs():
 def test_scientific_requests_read_only_cached_reports():
     script = (STATIC / "js/views/scientific-analysis.js").read_text()
     assert set(re.findall(r"/api/[a-z-]+", script)) == {
-        "/api/joint-analysis", "/api/frigidaire-analysis",
+        "/api/joint-analysis", "/api/frigidaire-analysis", "/api/environmental-objectives",
     }
-    assert "method:" not in script
+    # The scientific requests remain read-only, with exactly one explicit
+    # operator-initiated objective revision POST (not a device command).
+    save=script.split("async function saveObjective(",1)[1].split("async function reloadObjective(",1)[0]
+    assert "method:'POST'" in save and "/api/environmental-objectives" in save
+    assert script.count("method:")==1
+    assert "expected_revision:edit.id" in save
     assert "PAGE_SIZE=25" in script
     assert "revision}),{cache:'no-store',signal}" in script
     assert "result.revision!==revision" in script

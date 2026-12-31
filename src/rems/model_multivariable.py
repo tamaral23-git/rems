@@ -19,6 +19,8 @@ from statistics import mean
 import time
 
 from .environmental_analytics import psychrometrics
+from . import observation_pairing as pairing
+from . import environmental_objectives as objectives
 from .frigidaire_analysis import GAP, HOUR, ROOM_MATCH, MAX_HOURS, QUALITY, millis, stamp
 from .joint_analysis import MAX_ROWS, policy
 from .model_benchmark import MIN_TRAIN, MIN_TEST, FIELDS, number, compare, window_count
@@ -27,7 +29,7 @@ from .response_characterization import MIN_SPAN, OUTDOOR_FRESH, ROOMS
 from .frigidaire_analysis_service import cache_path
 from .scientific_engine import writer_lock
 
-VERSION = 'multivariable-benchmark-v1'
+VERSION = 'multivariable-benchmark-v2'
 MINUTE = 60000
 ISSUE_MAX_AGE = 5 * MINUTE
 CLOUD_FRESH = 5 * MINUTE
@@ -125,14 +127,31 @@ class Reader:
 
 
 class Pairs:
-    def __init__(self,t,rh,*,ah=None,target=None):
+    def __init__(self,t,rh,*,ah=None,target=None,tolerance_ms=0):
         self.streams=[t,rh]+([ah] if ah is not None else [])+([target] if target is not None else [])
-        self.times=sorted(set.intersection(*(set(s.times) for s in self.streams)))
+        if tolerance_ms and (ah is not None or target is not None):
+            raise ValueError('Tolerant matching is limited to the two room measurements')
+        self.index=pairing.PairIndex(t.times,rh.times,tolerance_ms) if tolerance_ms else None
+        self.times=self.index.times if self.index else sorted(set.intersection(*(set(s.times) for s in self.streams)))
         self.has_ah=ah is not None
         self.has_target=target is not None
 
     def at(self,at,cutoff):
-        samples=[s.at(at,cutoff) for s in self.streams]
+        if self.index:
+            # Check the availability of every candidate at this cutoff,
+            # not at construction time (causal matching under late receipts).
+            observed={}
+            def present(side,t):
+                key=(side,t)
+                if key not in observed:
+                    observed[key]=self.streams[side].at(t,cutoff)
+                return observed[key] is not None
+            match=self.index.match(at,present)
+            if match is None:
+                return None
+            samples=[observed[(side,t)] for side,t in enumerate(match)]
+        else:
+            samples=[s.at(at,cutoff) for s in self.streams]
         if any(s is None or s.value is None for s in samples):
             return None
         temp,rh=samples[0].value,samples[1].value
@@ -163,7 +182,9 @@ class Pairs:
         of a later-inserted value. Max five minutes observation age."""
         candidates=[]
         for at in self.between(clock,clock+ROOM_MATCH):
-            issues=sorted({s.available for stream in self.streams for s in stream.by_time[at]})
+            endpoints=({(side,t) for pair in self.index.endpoints(at) for side,t in enumerate(pair)}
+                       if self.index else {(side,at) for side in range(len(self.streams))})
+            issues=sorted({s.available for side,t in endpoints for s in self.streams[side].by_time[t]})
             for issue in issues:
                 if issue>clock+ROOM_MATCH or issue-at>ISSUE_MAX_AGE:
                     break
@@ -421,6 +442,7 @@ def evaluate(rows,start,end,split):
 
 
 def build(db_path,config,hours=672,*,end_ms=None,row_limit=MAX_ROWS):
+    config=objectives.snapshot_config(db_path,config)
     if type(hours) is not int or not 24<=hours<=MAX_HOURS:
         raise ValueError('Hours must be 24..672')
     if type(row_limit) is not int or not 1<=row_limit<=MAX_ROWS:
@@ -440,7 +462,8 @@ def build(db_path,config,hours=672,*,end_ms=None,row_limit=MAX_ROWS):
         reader=Reader(db,start,end,row_limit)
         m=reader.stream
         indoor={r:Pairs(m(rspec['device_id'],'temperature_c','C',rspec['source']),
-                        m(rspec['device_id'],'relative_humidity_pct','%',rspec['source']))
+                        m(rspec['device_id'],'relative_humidity_pct','%',rspec['source']),
+                        tolerance_ms=pairing.tolerance(rspec['source']))
                 for r,rspec in frig['room_sensors'].items()}
         if set(indoor)!=set(ROOMS):
             raise ValueError('Two configured room sensors are required')
@@ -482,7 +505,7 @@ def build(db_path,config,hours=672,*,end_ms=None,row_limit=MAX_ROWS):
                       'qualified_dataset_sha256':digest},
             'split':{'training_start':stamp(start),'validation_start':stamp(split),'validation_end':stamp(end),
                      'validation_start_ms':split,'method':'first ~75% clock time training, last ~25% holdout; training targets/receipts strictly before split'},
-            'policy':{'minimum_training_windows':MIN_TRAIN,'minimum_supported_validation_windows':MIN_TEST,
+            'policy':{'room_pairing':pairing.METHOD,'minimum_training_windows':MIN_TRAIN,'minimum_supported_validation_windows':MIN_TEST,
                       'ridge_penalty':RIDGE,'groups':GROUPS,'candidates':CANDIDATES,
                       'issue':'first valid paired arrival in first 15 min; initial age <=5 min',
                       'target':'last valid actual pair in same clock hour, 45–60 min observed span, strictly after issue; no gap >15 min',

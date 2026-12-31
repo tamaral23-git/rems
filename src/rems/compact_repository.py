@@ -52,12 +52,12 @@ def energy_counter_history(db, device_id, cutoff, end):
     return _execute(db, "SELECT observed_at,value FROM samples\n                WHERE device_id=? AND metric='energy_wh_counter' AND observed_at>=?\n                AND observed_at<=? ORDER BY observed_at,id", (device_id, cutoff, end)).fetchall()
 
 
-def latest_environment_observation(db, device_id, metric):
-    return _execute(db, 'SELECT value,observed_at,quality FROM samples WHERE id IN (SELECT (SELECT observation_id FROM observations o WHERE o.stream_id=m.stream_id ORDER BY observation_id DESC LIMIT 1) FROM measurement_streams m WHERE device_id=? AND metric=?) ORDER BY id DESC LIMIT 1', (device_id, metric)).fetchone()
+def latest_environment_observation(db, device_id, metric, *, include_source=False):
+    return _execute(db, ('SELECT value,observed_at,quality'+(',source' if include_source else '')+' FROM samples WHERE id IN (SELECT (SELECT observation_id FROM observations o WHERE o.stream_id=m.stream_id ORDER BY observation_id DESC LIMIT 1) FROM measurement_streams m WHERE device_id=? AND metric=?) ORDER BY id DESC LIMIT 1'), (device_id, metric)).fetchone()
 
 
-def environment_history(db, device_id, metric, cutoff, end):
-    return _execute(db, 'SELECT observed_at,value,quality FROM samples WHERE device_id=? AND metric=? AND observed_at>=? AND observed_at<=? ORDER BY observed_at,id LIMIT 20000', (device_id, metric, cutoff, end)).fetchall()
+def environment_history(db, device_id, metric, cutoff, end, *, include_source=False):
+    return _execute(db, ('SELECT observed_at,value,quality'+(',source' if include_source else '')+' FROM samples WHERE device_id=? AND metric=? AND observed_at>=? AND observed_at<=? ORDER BY observed_at,id LIMIT 20000'), (device_id, metric, cutoff, end)).fetchall()
 
 
 def meter_observations(db, device_id, cutoff):

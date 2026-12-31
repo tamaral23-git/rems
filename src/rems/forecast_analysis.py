@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from . import model_forecast as forecast, model_adaptive as adaptive
 from .model_multivariable import ROOMS, FIELDS, HOUR
 from .environmental_analytics import psychrometrics
+from . import observation_pairing as pairing
 
 PERIODS = (24, 168, 672)
 MAX_RECORDS = (max(PERIODS) + 1) * len(ROOMS) * 4
@@ -25,7 +26,7 @@ def _empty(hours, now):
     return {'authority': 'observation_only', 'status': 'pending',
             'hours': hours, 'start_ms': now-hours*HOUR, 'end_ms': now,
             'latest': {}, 'counts': {k: 0 for k in ('pending','qualified','unavailable','expired')},
-            'metrics': [], 'daily': [], 'reasons': {}}
+            'metrics': [], 'daily': [], 'reasons': {}, 'active_pairing':None, 'cohorts':{}}
 
 
 class _Stats:
@@ -63,6 +64,8 @@ def _revision(row):
     mid = sum(baseline['temperature_c'])/2
     return {'id': row['id'], 'cutoff_ms': row['cutoff_ms'],
             'trained_ms': row['trained_ms'], 'baseline': baseline,
+            'objective_revision':payload.get('objective_revision'),
+            'room_pairing':payload.get('room_pairing',pairing.LEGACY),
             'ah_reference_temperature_c': mid,
             'ah_reference': [psychrometrics(mid, rh)['absolute_humidity_g_m3']
                              for rh in baseline['relative_humidity_pct']]}
@@ -105,7 +108,7 @@ def read_report(root, source, hours, *, clock=forecast.utc_ms):
             latest[room] = {'issue_id': issue['id'], 'issued_ms': issue['issued_ms'],
                             'asof_ms': issue['asof_ms'], 'initial_ms': evidence['start_ms'],
                             'initial': evidence['initial'], 'condition': evidence['conditions']['primary'],
-                            'revision': revisions[rev_id], 'forecasts': []}
+                            'revision': revisions[rev_id], 'room_pairing':evidence.get('room_pairing',pairing.LEGACY), 'forecasts': []}
         db.rollback()
     report['latest'] = latest
     report['status'] = 'observed' if rows else 'pending'
@@ -117,6 +120,12 @@ def read_report(root, source, hours, *, clock=forecast.utc_ms):
         status = row['status'] or 'pending'
         report['counts'][status] += 1
         pred = json.loads(row['prediction'])
+        method=pred.get('room_pairing',pairing.LEGACY)
+        if report['active_pairing'] is None:
+            report['active_pairing']=method
+        cohort=report['cohorts'].setdefault(method,{'counts':{k:0 for k in report['counts']},
+                                                  'metrics':[],'daily':[],'reasons':{}})
+        cohort['counts'][status]+=1
         detail = json.loads(row['detail']) if row['detail'] else {}
         if row['issue_id'] == latest[room]['issue_id']:
             latest[room]['forecasts'].append({
@@ -126,24 +135,30 @@ def read_report(root, source, hours, *, clock=forecast.utc_ms):
                 'reason': detail.get('reason'), **pred})
         if status in ('unavailable','expired'):
             reasons[detail['reason']] += 1
+            cr=cohort['reasons']
+            cr[detail['reason']]=cr.get(detail['reason'],0)+1
         if status != 'qualified':
             continue
         day = datetime.fromtimestamp(row['issued_ms']/1000, timezone.utc).astimezone(ZONE).date().isoformat()
         for k, metric in enumerate(FIELDS):
             for policy in adaptive.POLICIES:
-                key = (room,h,metric,policy)
+                key = (method,room,h,metric,policy)
                 groups[key].add(pred,detail['actual'],policy,k)
                 daily[(*key,day)].add(pred,detail['actual'],policy,k)
     for key, stats in sorted(groups.items()):
-        room,h,metric,policy = key
-        report['metrics'].append(dict(room=room,horizon_minutes=h,metric=metric,policy=policy,**stats.result()))
+        method,room,h,metric,policy = key
+        report['cohorts'][method]['metrics'].append(dict(room=room,horizon_minutes=h,metric=metric,policy=policy,**stats.result()))
     for key, stats in sorted(daily.items()):
-        room,h,metric,policy,day = key
+        method,room,h,metric,policy,day = key
         result = stats.result()
-        report['daily'].append(dict(room=room,horizon_minutes=h,metric=metric,policy=policy,date=day,
+        report['cohorts'][method]['daily'].append(dict(room=room,horizon_minutes=h,metric=metric,policy=policy,date=day,
                                     qualified=result['qualified'],mae=result['mae'],
                                     persistence_mae=result['persistence_mae'],skill=result['skill']))
     report['reasons'] = dict(reasons)
+    active=report['active_pairing']
+    if active:
+        report['metrics']=report['cohorts'][active]['metrics']
+        report['daily']=report['cohorts'][active]['daily']
     return report
 
 

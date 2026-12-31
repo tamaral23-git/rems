@@ -39,7 +39,7 @@ def seed_revision(p,cfg,db,cutoff=START):
     spec,reader,*_=s.read_source(p,cfg,cutoff-H,cutoff+MIN,s.LIVE_ROWS)
     sel=a.select([[],[],[]])
     banks={n:{'model':None,'count':0} for n in c.SPECS}
-    snapshot={'source_rows':reader.rows,'baseline':spec['baseline'],'rooms':{
+    snapshot={'room_pairing':s.pairing.METHOD,'source_rows':reader.rows,'baseline':spec['baseline'],'objective_revision':spec.get('objective_revision'),'rooms':{
         r:{'historical_issues':0,'sensor':s.room_streams(spec,reader,r),
            'horizons':{str(h):{'bank':banks,'selection':sel,'calibration':a.calibration([])}
                        for h in c.HORIZONS}}

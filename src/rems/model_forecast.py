@@ -17,6 +17,8 @@ import zlib
 
 from . import model_adaptive as a, model_conditions as c, model_multivariable as m
 from .joint_analysis import policy, MAX_ROWS
+from . import observation_pairing as pairing
+from . import environmental_objectives as objectives
 from .production_repository import validate
 
 VERSION = 'shadow-forecast-v1'  # persisted protocol identity; do not rename
@@ -168,7 +170,8 @@ def spec_hash(spec):
         'room_sensors':f['room_sensors'],'outdoor_device_id':f['outdoor_device_id'],
         'frigidaire_device':f['device_id'],'frigidaire_meter':f['meter_device_id'],
         'meter_bounds':[f['mapping_declared_effective_from_ms'],f['mapping_declared_effective_until_ms']],
-        'version':VERSION,'candidate_version':a.VERSION})
+        'version':VERSION,'candidate_version':a.VERSION,'room_pairing':pairing.METHOD,
+        **({'objective_revision':spec['objective_revision']['id']} if spec.get('objective_revision') else {})})
 
 
 def room_streams(spec,reader,room):
@@ -208,6 +211,7 @@ def training_horizon(series,issues,h,start,cutoff,cuts,*,stop=None):
 
 
 def train_revision(source,config,cutoff,*,stop=None):
+    config=objectives.snapshot_config(source,config)
     start=cutoff-TRAIN_HOURS*m.HOUR
     tic=time.monotonic()
     spec,reader,indoor,weather,meters,cloud=read_source(source,config,start,cutoff-1,MAX_ROWS,stop=stop)
@@ -224,7 +228,8 @@ def train_revision(source,config,cutoff,*,stop=None):
                      'horizons':{str(h):training_horizon(series,issues,h,start,cutoff,cuts,stop=stop)
                                  for h in c.HORIZONS}}
     return {'version':VERSION,'start_ms':start,'cutoff_ms':cutoff,'spec_hash':spec_hash(spec),
-            'baseline':spec['baseline'],'fold_boundaries_ms':cuts,'source_rows':reader.rows,
+            'baseline':spec['baseline'],'room_pairing':pairing.METHOD,
+            'objective_revision':spec.get('objective_revision'),'fold_boundaries_ms':cuts,'source_rows':reader.rows,
             'source_receipts':reader.receipts,'rooms':rooms,
             'elapsed_seconds':round(time.monotonic()-tic,3),
             'peak_rss_kib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}
@@ -270,13 +275,22 @@ def score(db,source,config,clock,*,stop=None):
     if ready:
         start=min(unpack(r['evidence'])['start_ms'] for r in ready)
         spec,reader,indoor,*_=read_source(source,config,start,now,LIVE_ROWS,stop=stop)
+        # Old issues keep their frozen exact-timestamp evaluation protocol.
+        # Reuse the same receipt-aware source streams, not another DB scan.
+        legacy={}
         for r in ready:
             check_stop(stop)
             evid=unpack(r['evidence'])
+            method=evid.get('room_pairing',pairing.LEGACY)
+            room=r['room']
+            if method==pairing.LEGACY and room not in legacy:
+                legacy[room]=m.Pairs(*indoor[room].streams)
+            if method not in (pairing.LEGACY,pairing.METHOD):
+                raise ValueError('Unknown issue pairing protocol')
             if evid['sensor']!=room_streams(spec,reader,r['room']):
                 y,why=None,'sensor_mapping_changed'
             else:
-                y,why=c.label(indoor[r['room']],{'issue_ms':r['issued_ms'],
+                y,why=c.label(legacy[room] if method==pairing.LEGACY else indoor[room],{'issue_ms':r['issued_ms'],
                     'start_ms':evid['start_ms']},r['horizon'],r['close_ms'])
             results.append((r,'qualified' if y else 'unavailable',y or {'reason':why}))
     check_stop(stop)
@@ -295,6 +309,7 @@ def latest_revision(db):
 
 
 def issue(db,source,config,revision,clock,*,stop=None):
+    config=objectives.snapshot_config(source,config)
     check_stop(stop)
     asof=clock()
     hour=asof//m.HOUR*m.HOUR
@@ -320,34 +335,42 @@ def issue(db,source,config,revision,clock,*,stop=None):
         row=live_row(indoor[room],weather,meters,cloud,asof,spec['baseline'])
         if row is None:
             continue
-        predictions={h:produce(row,trained['rooms'][room]['horizons'][str(h)]) for h in c.HORIZONS}
-        candidates.append((room,row['start_ms'],pack({**row,'sensor':sensor}),
+        predictions={h:{**produce(row,trained['rooms'][room]['horizons'][str(h)]),
+                        'room_pairing':pairing.METHOD,
+                        'objective_revision_id':(spec.get('objective_revision') or {}).get('id')} for h in c.HORIZONS}
+        candidates.append((room,row['start_ms'],pack({**row,'sensor':sensor,'room_pairing':pairing.METHOD,'objective_revision':spec.get('objective_revision')}),
                            {h:encode(p) for h,p in predictions.items()}))
     check_stop(stop)
-    published=clock()
-    if not asof<=published<=asof+MAX_DELAY or published>=hour+m.ROOM_MATCH:
-        return 0
-    count=0
-    with db:
-        for room,start,evidence,predictions in candidates:
-            if published-start>m.ISSUE_MAX_AGE:
-                continue
-            # issue_ms in the feature evidence is the previously declared
-            # receipt cutoff. Target times use actual publication time.
-            ident=db.execute('INSERT INTO issue(room,hour_ms,asof_ms,issued_ms,revision_id,evidence) VALUES(?,?,?,?,?,?)',
-                (room,hour,asof,published,revision['id'],evidence)).lastrowid
-            for h,p in predictions.items():
-                due=published+h*m.MINUTE
-                db.execute('INSERT INTO forecast VALUES(?,?,?,?,?)',
-                           (ident,h,due,due+c.TOL+GRACE,p))
-                count+=1
-    return count
+    with objectives.publication_guard(source,(spec.get('objective_revision') or {}).get('id')) as still_current:
+        if not still_current:
+            return 0
+        published=clock()
+        effective=(spec.get('objective_revision') or {}).get('effective_ms')
+        if effective is not None and published<effective:return 0
+        if not asof<=published<=asof+MAX_DELAY or published>=hour+m.ROOM_MATCH:
+            return 0
+        count=0
+        with db:
+            for room,start,evidence,predictions in candidates:
+                if published-start>m.ISSUE_MAX_AGE:
+                    continue
+                # issue_ms in the feature evidence is the previously declared
+                # receipt cutoff. Target times use actual publication time.
+                ident=db.execute('INSERT INTO issue(room,hour_ms,asof_ms,issued_ms,revision_id,evidence) VALUES(?,?,?,?,?,?)',
+                    (room,hour,asof,published,revision['id'],evidence)).lastrowid
+                for h,p in predictions.items():
+                    due=published+h*m.MINUTE
+                    db.execute('INSERT INTO forecast VALUES(?,?,?,?,?)',
+                               (ident,h,due,due+c.TOL+GRACE,p))
+                    count+=1
+        return count
 
 
 def tick(db,source,config,clock=utc_ms,*,train=True,stop=None):
     tic=time.monotonic()
     results={'outcomes':dict(score(db,source,config,clock,stop=stop)),'issued':0,'trained':False}
     rev=latest_revision(db); now=clock(); cutoff=now//m.HOUR*m.HOUR
+    config=objectives.snapshot_config(source,config)
     spec=spec_hash(policy(config))
     stale=(rev is None or rev['spec_hash']!=spec or now-rev['cutoff_ms']>=REFRESH)
     if stale and train:
@@ -385,29 +408,35 @@ def summary(db,hours=168,clock=utc_ms):
        LEFT JOIN outcome o USING(issue_id,horizon)
        WHERE i.issued_ms>=? AND i.issued_ms<=? ORDER BY i.issued_ms DESC""",(start,now))
     counts=Counter(); reasons=Counter(); groups=defaultdict(list); latest={}
+    cohorts={}; active=None
     for r in rows:
         status=r['status'] or 'pending'
         counts[status]+=1
         key=r['room'],r['horizon']
         pred=json.loads(r['prediction'])
+        method=pred.get('room_pairing',pairing.LEGACY)
+        if active is None: active=method
+        cohort=cohorts.setdefault(method,{'counts':Counter(),'reasons':Counter(),'metrics':[]})
+        cohort['counts'][status]+=1
         if key not in latest:
             latest[key]={'room':key[0],'horizon_minutes':key[1],
                          'issued_ms':r['issued_ms'],'due_ms':r['due_ms'],'status':status,
                          'revision_id':r['revision_id'],**pred}
         if status in ('unavailable','expired'):
-            reasons[json.loads(r['detail'])['reason']]+=1
+            reason=json.loads(r['detail'])['reason']
+            reasons[reason]+=1
+            cohort['reasons'][reason]+=1
         if status=='qualified':
             actual=json.loads(r['detail'])['actual']
-            groups[key].append((pred,actual))
-    metrics=[]
-    for (room,h),pairs in sorted(groups.items()):
+            groups[(method,*key)].append((pred,actual))
+    for (method,room,h),pairs in sorted(groups.items()):
         for k,field in enumerate(m.FIELDS):
             baseline=sum(abs(p['predictions']['persistence'][k]-y[k]) for p,y in pairs)/len(pairs)
             for p in a.POLICIES:
                 error=sum(abs(x['predictions'][p][k]-y[k]) for x,y in pairs)/len(pairs)
                 learned=sum(x['routes'][p][k]['effective']!='persistence' for x,_ in pairs)
                 intervals=[(x['intervals'][p][k],y[k]) for x,y in pairs if x['intervals'][p][k] is not None]
-                metrics.append({'room':room,'horizon_minutes':h,'metric':field,'policy':p,
+                cohorts[method]['metrics'].append({'room':room,'horizon_minutes':h,'metric':field,'policy':p,
                     'qualified':len(pairs),'learned':learned,'mae':error,
                     'persistence_mae':baseline,'skill':a.skill(baseline,error),
                     'interval_n':len(intervals),
@@ -418,11 +447,13 @@ def summary(db,hours=168,clock=utc_ms):
     if rev:
         p=unpack(rev['payload'])
         revision.update(historical_issues={k:v['historical_issues'] for k,v in p['rooms'].items()},
-                        source_rows=p['source_rows'],baseline=p['baseline'])
+                        source_rows=p['source_rows'],baseline=p['baseline'],room_pairing=p.get('room_pairing',pairing.LEGACY),
+                        objective_revision=p.get('objective_revision'))
     return {'version':VERSION,'authority':'observation_only','period_hours':hours,
             'issued_room_horizons':sum(counts.values()),'outcome_counts':dict(counts),
             'unavailable_or_expired_reasons':dict(reasons),'latest_revision':revision,
-            'latest_forecasts':list(latest.values()),'metrics':metrics}
+            'latest_forecasts':list(latest.values()),'active_pairing':active,'cohorts':cohorts,
+            'metrics':cohorts[active]['metrics'] if active else []}
 
 
 def main():

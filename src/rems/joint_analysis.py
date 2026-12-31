@@ -23,8 +23,9 @@ from .frigidaire_analysis import (
 from .production_repository import validate
 from .environmental_analytics import psychrometrics
 from .response_characterization import characterize
+from . import environmental_objectives as objectives
 
-VERSION='joint-analysis-v2'
+VERSION='joint-analysis-v3'
 MAX_ROWS=650000
 MAX_HISTORY=10000
 FAN_ON_W=2.0
@@ -63,16 +64,13 @@ def policy(config):
     if len({frig['meter_device_id'],*(f['device_id'] for f in fans.values())})!=3:
         raise ValueError('Three distinct meters required')
     if set(explicit)-set(FAN_ROLES):raise ValueError('Unknown fan mapping role')
-    base=opts.get('baseline',{})
-    baseline={}
-    for key,default,lo,hi in [('temperature_c',(27.5,28.0),-40,60),
-                               ('relative_humidity_pct',(60.0,62.0),1,100)]:
-        value=base.get(key,default)
-        if not isinstance(value,(tuple,list)) or len(value)!=2 or any(not finite(v) or isinstance(v,bool) for v in value) or not lo<=value[0]<=value[1]<=hi:
-            raise ValueError('Invalid environmental baseline')
-        baseline[key]=list(map(float,value))
+    baseline,origin=objectives.configured(config)
+    objective=config.get('_environmental_objective_snapshot')
+    if objective:
+        origin=objective['origin']
     return {'version':VERSION,'fans':fans,'frigidaire':frig,
-            'baseline':baseline,'baseline_origin':'configured' if base else 'proposed_reference',
+            'baseline':baseline,'baseline_origin':origin,
+            **({'objective_revision':objective} if objective else {}),
             'timezone':frig['timezone'],'rate_usd_per_kwh':frig['rate_usd_per_kwh']}
 
 
@@ -590,7 +588,7 @@ def analyze(db_path,config,hours=24,*,end_ms=None,row_limit=MAX_ROWS):
     if type(row_limit) is not int or not 1<=row_limit<=MAX_ROWS:raise ValueError('invalid row budget')
     end=millis(datetime.now(timezone.utc)) if end_ms is None else end_ms
     if type(end) is not int or end<=hours*HOUR:raise ValueError('invalid end timestamp')
-    start=end-hours*HOUR;spec=policy(config);rate=spec['rate_usd_per_kwh'];tic=time.monotonic()
+    start=end-hours*HOUR;spec=policy(objectives.snapshot_config(db_path,config));rate=spec['rate_usd_per_kwh'];tic=time.monotonic()
     path=Path(db_path).resolve(strict=True);frig=spec['frigidaire']
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
         db.execute('PRAGMA query_only=ON');deadline=time.monotonic()+20

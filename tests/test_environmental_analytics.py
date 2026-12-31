@@ -28,3 +28,21 @@ def test_pairing_stale_and_api(tmp_path):
     assert response.json['devices'][0]['quality']=='ok'
     later = latest_environment(db,cfg,now=now+timedelta(hours=2))['devices'][0]
     assert later['quality']=='stale' and 'dew_point_c' not in later
+
+
+def test_latest_mqtt_pair_rejects_ambiguity(tmp_path):
+    db=tmp_path/'sensor.db'
+    init_db(db)
+    now=datetime.now(timezone.utc).replace(microsecond=0)
+    cfg={'devices':[{'id':'sensor','type':'shelly_ht_gen3'}]}
+    def insert(metric, seconds, value):
+        stamp=(now+timedelta(seconds=seconds)).isoformat()
+        with sqlite3.connect(db) as conn:
+            conn.execute('INSERT INTO samples(device_id,room,metric,value,unit,observed_at,received_at,source,quality) VALUES (?,?,?,?,?,?,?,?,?)',
+                         ('sensor','Bedroom',metric,value,'',stamp,stamp,'mqtt','ok'))
+    insert('temperature_c',-8,28)
+    insert('relative_humidity_pct',0,62)
+    assert latest_environment(db,cfg,now=now)['devices'][0]['quality']=='ok'
+    insert('temperature_c',-2,28.1)
+    item=latest_environment(db,cfg,now=now)['devices'][0]
+    assert item['quality']=='unpaired' and 'absolute_humidity_g_m3' not in item

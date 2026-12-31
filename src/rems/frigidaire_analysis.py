@@ -17,8 +17,9 @@ import time
 from .production_repository import validate
 from .compact_schema import decode_timestamp
 from .environmental_analytics import psychrometrics
+from . import observation_pairing as pairing
 
-VERSION = 'frigidaire-analysis-v1'
+VERSION = 'frigidaire-analysis-v2'
 HOUR = 3600000
 MAX_HOURS = 672
 GAP = 180000
@@ -106,7 +107,7 @@ def policy(config):
             'mapping': 'explicit_config' if explicit else 'declared_supplies_relationship',
             'mapping_declared_effective_from_ms':declared_from,
             'mapping_declared_effective_until_ms':declared_until,
-            'version': VERSION}
+            'version': VERSION, 'room_pairing':pairing.METHOD}
 
 
 class Extractor:
@@ -207,8 +208,11 @@ def paired(extract, device, source, tmetric, rhmetric, *, target=False, outdoor=
     if outdoor:
         times &= a.keys()
     points=[]
-    for at in sorted(times):
-        v,r = t[at][0],rh[at][0]
+    matched_times=(pairing.PairIndex(t,rh,pairing.tolerance(source)).matches()
+                   if source=='mqtt' and not target and not outdoor
+                   else ((at,at,at) for at in sorted(times)))
+    for at,ta,ha in matched_times:
+        v,r = t[ta][0],rh[ha][0]
         if v is None or r is None:
             continue
         psy = psychrometrics(v,r)
@@ -216,6 +220,9 @@ def paired(extract, device, source, tmetric, rhmetric, *, target=False, outdoor=
             continue
         rec = {'at_ms':at,'temperature_c':v,'relative_humidity_pct':r,
                'absolute_humidity_g_m3':a[at][0] if outdoor else psy['absolute_humidity_g_m3']}
+        if source=='mqtt' and not target and not outdoor:
+            rec.update(temperature_at_ms=ta,humidity_at_ms=ha,
+                       temperature_observation_id=t[ta][1],humidity_observation_id=rh[ha][1])
         if target:
             rec['target_humidity_pct']=sp[at][0]
         points.append((at,rec))

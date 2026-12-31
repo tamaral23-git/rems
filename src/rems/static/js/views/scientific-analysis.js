@@ -30,7 +30,31 @@ function validateReport(d,hours){
  if(d.status==='observed'&&!d.revision)throw Error('Missing report revision');
 }
 let baselineState={},baselineHours=24,baselineEpoch=0,baselineLoading=false,baselineLastFetch=0;
-const baselineData=()=>baselineState.report?.status==='observed'?baselineState.report:null;
+let objectiveState=null,objectiveError='',objectiveEdit=null,objectiveBusy=false;
+const currentObjective=()=>objectiveState?.current;
+const objectiveMatches=r=>{
+ const active=currentObjective();if(!active)return true;
+ if(objectiveState.persisted)return r?.policy?.objective_revision?.id===active.id;
+ const b=r?.policy?.baseline;
+ return ['temperature_c','relative_humidity_pct'].every(k=>b?.[k]?.every((v,i)=>v===active.baseline[k][i])&&b[k].length===2);
+};
+const baselineData=()=>baselineState.report?.status==='observed'&&objectiveMatches(baselineState.report)?baselineState.report:null;
+const awaitingObjectiveReport=()=>Boolean(currentObjective()&&(!baselineState.report||baselineState.report.status==='pending'||(baselineState.report.status==='observed'&&!objectiveMatches(baselineState.report))));
+async function readObjectives(){
+ try{
+  const res=await fetch('/api/environmental-objectives',{cache:'no-store'});
+  if(!res.ok)throw Error('HTTP '+res.status);
+  const out=await res.json();
+  if(!out.current?.id||!out.current?.baseline)throw Error('Invalid objectives');
+  return {state:out,error:''};
+ }catch(e){return {state:null,error:e.message||String(e)}}
+}
+function acceptObjectives(result){
+ const old=currentObjective()?.id;
+ if(result.state)objectiveState=result.state;
+ objectiveError=result.error||'';
+ if(old&&currentObjective()?.id!==old)jointReads.clear();
+}
 const needsAttention=st=>Boolean(st.error||st.report?.stale||st.report?.cache_status==='attention'||st.report?.last_error||
  (st.report&&st.report.status!=='observed'));
 function statusParts(st,includeDates=true){
@@ -53,7 +77,7 @@ const clean=(v)=>v==null?'—':String(v);
 const arr=v=>Array.isArray(v)?v:[];
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const time=v=>v?localTime(v):'—';
-const band=(v,u)=>Array.isArray(v)&&v.length===2?num(v[0],1)+'–'+num(v[1],1,u):'—';
+const band=(v,u)=>Array.isArray(v)&&v.length===2?v.map(x=>typeof x==='number'?x.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:6}):'—').join('–')+' '+u:'—';
 const point=(text,cls='panel-note')=>el('p',text,cls);
 function metric(parent,label,value,tip){
  const row=el('div',undefined,'metric');row.append(el('span',label),el('span',value));if(tip)row.title=tip;parent.append(row);
@@ -99,8 +123,10 @@ function baselineTip(kind,total,period){
  // the engine evaluates the equivalent AH band at each observed temperature.
  const prop=kind==='temp'?'temperature_in_band_pct':kind==='both'?'in_baseline_pct':'absolute_humidity_in_band_pct';
  const label=kind==='temp'?'Temperature in band':kind==='both'?'Temperature and moisture in band':'Moisture in band';
- tip.append(el('h3',label),el('p',period+' · observed time','science-tip-note'));
- if(needsAttention(baselineState))tip.append(el('p','Data needs attention; see baseline status.','science-tip-note'));
+ tip.append(el('h3',label),el('p',period+' · observed time'+(currentObjective()?' · objective rev '+currentObjective().number:''),'science-tip-note'));
+ if(awaitingObjectiveReport())tip.append(el('p','Waiting for analysis under the active objective.','science-tip-note'));
+ else if(!baselineData())tip.append(el('p','No usable observed comparison.','science-tip-note'));
+ else if(needsAttention(baselineState))tip.append(el('p','Data needs attention; see baseline status.','science-tip-note'));
  const row=(name,value,observed)=>{
   const r=el('div',undefined,'science-tip-row');r.append(el('span',name),el('strong',pct(value)));tip.append(r);
   bar(tip,value,name+' '+label);
@@ -114,7 +140,7 @@ function baselineTip(kind,total,period){
 }
 function periodLabel(h){return h===24?'24 hours':h===168?'7 days':h===672?'28 days':num(h,0,'h')}
 function baseline(){
- const report=baselineState.report,d=baselineData(),t=d?.combined?.total||{},b=report?.policy?.baseline||{};
+ const report=baselineState.report,d=baselineData(),t=d?.combined?.total||{},active=currentObjective(),b=active?.baseline||report?.policy?.baseline||{};
  const set=(kind,value,note='')=>{$('science-base-value-'+kind).textContent=value;$('science-base-note-'+kind).textContent=note};
  set('temp',validBand(b.temperature_c)?band(b.temperature_c,'°C'):'—');
  set('rh',validBand(b.relative_humidity_pct)?band(b.relative_humidity_pct,'%'):'—','Temperature-adjusted moisture target');
@@ -128,9 +154,10 @@ function baseline(){
  set('ah',ahValue,ahNote);
  set('both',pct(t.both_rooms_in_baseline_pct),finite(t.both_rooms_observed_hours)?hours(t.both_rooms_observed_hours)+' with both rooms observed':d?'No qualifying paired observations':'');
  const origin=$('science-baseline-origin');
- const description=report?.policy?.baseline?(report.policy.baseline_origin==='configured'?'Configured baseline':'Proposed reference baseline')+' · Observation only; not a control command.':report?'No baseline data for this period.':'Waiting for the joint report';
- origin.textContent=description+(needsAttention(baselineState)?' · '+statusParts(baselineState).join(' · '):'');
- origin.className='panel-note'+(needsAttention(baselineState)?' warn':'');
+ const description=active?'Objective revision '+active.number+' · Observation only; not a control command.':report?.policy?.baseline?(report.policy.baseline_origin==='configured'?'Configured baseline':'Proposed reference baseline')+' · Observation only; not a control command.':'Waiting for environmental objectives';
+ const waiting=awaitingObjectiveReport();
+ origin.textContent=description+(waiting?' · Waiting for analysis under this revision.':needsAttention(baselineState)?' · '+statusParts(baselineState).join(' · '):'')+(objectiveError?' · Objective settings unavailable.':'');
+ origin.className='panel-note'+(needsAttention(baselineState)||objectiveError||waiting?' warn':'');
  for(const kind of BASELINE_KINDS)baselineTip(kind,t,periodLabel(baselineHours));
  if($('science-baseline-drawer').open)renderBaselineDrawer();
 }
@@ -144,6 +171,7 @@ function baselineDrawerStatus(){
  if(d?.stale)parts.push('Stale snapshot');
  if(d?.cache_status==='attention'||d?.last_error)parts.push('Worker attention');
  if(d&&d.status!=='observed')parts.push(titleCase(d.status));
+ if(awaitingObjectiveReport())parts.push('Waiting for analysis under objective revision '+currentObjective().number);
  p.textContent=parts.join(' · ');p.className='panel-note'+(needsAttention(st)?' warn':'');
 }
 function meanGraph(){
@@ -168,17 +196,72 @@ function meanGraph(){
  }
  p.append(chart);
 }
+function renderObjectiveHistory(){
+ const h=$('objective-history'),p=$('objective-history-content');
+ h.hidden=!objectiveState;p.replaceChildren();
+ if(!objectiveState)return;
+ table(p,['Revision','Effective (ChST)','Temperature','RH reference'],arr(objectiveState.history).map(r=>[
+  String(r.number),r.effective_ms?time(r.effective_ms):'Initial reference',band(r.baseline.temperature_c,'°C'),band(r.baseline.relative_humidity_pct,'%')]));
+ if(objectiveState.history_has_more)p.append(point('Showing latest 30 revisions.'));
+}
+function initObjectiveEditor(kind){
+ const form=$('objective-form'),editor=$('objective-editor'),r=currentObjective();
+ objectiveEdit=null;editor.hidden=!['temp','rh'].includes(kind);
+ $('objective-message').textContent='';
+ if(editor.hidden)return;
+ $('objective-editor-title').textContent=kind==='temp'?'Temperature target (°C)':'Relative humidity target (%)';
+ form.hidden=!r||!!objectiveError||!objectiveState?.can_edit;
+ if(form.hidden){
+  $('objective-message').textContent=objectiveError||!r?'Objective settings unavailable. Reopen the card to retry.':'Target editing is not authorized from this client.';
+  return;
+ }
+ const field=kind==='temp'?'temperature_c':'relative_humidity_pct',lo=kind==='temp'?-40:1,hi=kind==='temp'?60:100;
+ objectiveEdit={id:r.id,field,kind,baseline:structuredClone(r.baseline)};
+ for(const [i,id] of ['objective-min','objective-max'].entries()){
+  const input=$(id);input.min=lo;input.max=hi;input.value=r.baseline[field][i];
+ }
+ $('objective-info').textContent='Revision '+r.number+' · '+(kind==='rh'?'REMS converts RH to absolute humidity at each observed temperature. ':'')+'Saving changes analysis and future model training, not device settings.';
+}
+async function saveObjective(event){
+ event.preventDefault();
+ if(objectiveBusy||!objectiveEdit)return;
+ if(objectiveError||!objectiveState?.can_edit){$('objective-message').textContent='Objective settings unavailable; reload before saving.';return}
+ const edit=objectiveEdit,lo=$('objective-min').valueAsNumber,hi=$('objective-max').valueAsNumber,msg=$('objective-message');
+ if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo>hi){msg.textContent='Minimum must be no greater than maximum.';return}
+ objectiveBusy=true;$('objective-save').disabled=true;$('objective-reload').disabled=true;
+ try{
+  const res=await fetch('/api/environmental-objectives',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({expected_revision:edit.id,baseline:{...edit.baseline,[edit.field]:[lo,hi]}})});
+  const payload=await res.json();
+  if(!res.ok)throw Error(payload.error||'HTTP '+res.status);
+  acceptObjectives({state:payload,error:''});
+  if(payload.current.id!==edit.id){
+   // Old report and outstanding requests cannot be relabeled with the new objective.
+   ++baselineEpoch;baselineLoading=false;baselineState={};jointReads.clear();
+   ++epoch;abort?.abort();loading=false;sourceState.joint={};invalidateRuns();renderSource('joint');renderSummaryCards();
+  }
+  if($('science-baseline-drawer').open){const kind=baselineTrigger?.id.replace('science-baseline-','')||edit.kind;initObjectiveEditor(kind);renderObjectiveHistory();if(kind===edit.kind){const saved=payload.saved_revision||payload.current;msg.textContent=saved.id===edit.id?'No change to target.':'Saved objective revision '+saved.number+'. '+(saved.id!==payload.current.id?'A newer revision is already active.':'Analysis will refresh automatically.')}}
+  baseline();loadOverviewBaseline({force:true});if(!$('tab-analysis').hidden)loadScientificAnalysis({force:true});
+ }catch(e){msg.textContent=e.message||String(e)}
+ finally{objectiveBusy=false;$('objective-save').disabled=false;$('objective-reload').disabled=false}
+}
+async function reloadObjective(){
+ if(!objectiveEdit||objectiveBusy)return;
+ const kind=objectiveEdit.kind;
+ acceptObjectives(await readObjectives());initObjectiveEditor(kind);renderObjectiveHistory();baseline();
+}
 function renderBaselineDrawer(){
  baselineDrawerStatus();
  const p=$('science-baseline-means'),d=baselineData();p.replaceChildren();
  $('science-mean-controls').hidden=!d;
- if(!d){unavailable(p,'joint',baselineState);$('science-baseline-graph').replaceChildren();return}
+ if(!d){if(awaitingObjectiveReport())p.append(point('Observed comparison will appear after analysis for the active objective is available.'));else unavailable(p,'joint',baselineState);$('science-baseline-graph').replaceChildren();return}
  const t=d.combined?.total||{},e=t.environment||{};
  table(p,['Location','Temp. (°C)','RH (%)','AH (g/m³)','Environment coverage'],LOCATIONS.map(role=>{
   const v=e[role]||{};
   return [LABEL[role],num(v.mean_temperature_c,2),num(v.mean_relative_humidity_pct,1),num(v.mean_absolute_humidity_g_m3,2),hours(v.observed_hours)+' · '+pct(v.coverage_pct)];
  }));
  p.append(point('Time-weighted means within common meter intervals. Each location uses its own qualified observations; outdoor is a station proxy, not an indoor target.'));
+ if(d.policy?.objective_revision)p.append(point('In-band statistics apply objective revision '+d.policy.objective_revision.number+' retrospectively across the selected period.'));
  meanGraph();
 }
 function openBaselineDrawer(kind,trigger){
@@ -186,6 +269,7 @@ function openBaselineDrawer(kind,trigger){
  closeDrawer(false);hideBaselineTips();baselineTrigger=trigger;
  $('science-mean-metric').value=kind==='both'?'ah':kind;
  if(!drawer.open)drawer.showModal();
+ initObjectiveEditor(kind);renderObjectiveHistory();$('objective-history').open=false;
  renderBaselineDrawer();drawer.scrollTop=0;$('science-baseline-close').focus();
 }
 function bindBaseline(){
@@ -200,6 +284,8 @@ function bindBaseline(){
   trigger.addEventListener('click',()=>openBaselineDrawer(kind,trigger));
  }
  $('science-baseline-close').addEventListener('click',()=>drawer.close());
+ $('objective-form').addEventListener('submit',saveObjective);
+ $('objective-reload').addEventListener('click',reloadObjective);
  $('science-mean-metric').addEventListener('change',meanGraph);
  drawer.addEventListener('close',()=>{if(baselineTrigger?.isConnected)baselineTrigger.focus();baselineTrigger=null;hideBaselineTips()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!drawer.open)hideBaselineTips()});
@@ -207,7 +293,7 @@ function bindBaseline(){
  $('baseline-hours').addEventListener('change',()=>loadOverviewBaseline());
  baseline();
 }
-export async function loadOverviewBaseline({automatic=false}={}){
+export async function loadOverviewBaseline({automatic=false,force=false}={}){
  if($('tab-overview').hidden||document.hidden)return;
  const requested=Number($('baseline-hours').value),changed=requested!==baselineHours;
  if(automatic&&!changed){
@@ -218,14 +304,16 @@ export async function loadOverviewBaseline({automatic=false}={}){
  if(changed){baselineHours=requested;baselineState={};baseline()}
  const generation=++baselineEpoch;baselineLoading=true;baselineLastFetch=Date.now();
  try{
-  const d=await readJoint(requested);
+  const [objectiveResult,jointResult]=await Promise.allSettled([readObjectives(),readJoint(requested,{force})]);
   if(generation!==baselineEpoch)return;
-  baselineState={report:d};
+  if(objectiveResult.status==='fulfilled')acceptObjectives(objectiveResult.value);
+  if(jointResult.status==='rejected')throw jointResult.reason;
+  baselineState={report:jointResult.value};
  }catch(e){
   if(generation!==baselineEpoch)return;
   baselineState.error=e.message||String(e);
  }finally{
-  if(generation===baselineEpoch){baselineLoading=false;baseline()}
+  if(generation===baselineEpoch){baselineLoading=false;baseline();if($('science-baseline-drawer').open){renderObjectiveHistory();if(!objectiveEdit&&baselineTrigger){const kind=baselineTrigger.id.replace('science-baseline-','');initObjectiveEditor(kind)}}}
  }
 }
 // Enumerate ChST calendar days in the requested window. Missing days get

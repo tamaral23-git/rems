@@ -7,6 +7,8 @@ const POLICIES={adaptive_condition:'Condition-adaptive',adaptive_global:'Global-
 const H=[30,60,120,240], FIELDS=['temperature_c','absolute_humidity_g_m3'];
 const METRICS=['Temperature','Absolute humidity'], U=['°C','g/m³'];
 const DEFAULT='adaptive_condition';
+const PAIRING={'exact-v1':'Original exact timestamps','mqtt-pair-15s-v1':'15-second MQTT pairing'};
+const pairingLabel=x=>PAIRING[x]||x||'—';
 const number=(v,d=2)=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(d):'—';
 const valid=v=>typeof v==='number'&&Number.isFinite(v);
 const fmt=(v,k)=>valid(v)?number(v)+' '+U[k]:'—';
@@ -72,8 +74,9 @@ function renderTip(key){
    const v=f.predictions[DEFAULT];metric(t,f.horizon_minutes+' min',fmt(v[0],0)+' · '+fmt(v[1],1));
   }
  }else{
-  for(const k of ['qualified','pending','unavailable','expired'])metric(t,label(k).replace(/^./,c=>c.toUpperCase()),String(report.counts[k]));
-  point(t,'Room-horizon records · paired target observations only');
+  const cohort=report.cohorts?.[report.active_pairing]||report;
+  for(const k of ['qualified','pending','unavailable','expired'])metric(t,label(k).replace(/^./,c=>c.toUpperCase()),String(cohort.counts[k]));
+  point(t,report.active_pairing?pairingLabel(report.active_pairing)+' · room-horizon records':'Room-horizon records · paired target observations only');
   for(const role of ROOMS){
    const rows=report.metrics.filter(x=>x.room===role&&x.horizon_minutes===120&&x.policy===DEFAULT);
    metric(t,LABEL[role]+' · 2 h MAE',FIELDS.map((field,k)=>fmt(rows.find(x=>x.metric===field)?.mae,k)).join(' · '));
@@ -126,6 +129,9 @@ function showRoom(p,snap,role){
  const a=section(p,'Latest issued forecast');
  metric(a,'Published',localTime(r.issued_ms));metric(a,'Initial observation',localTime(r.initial_ms)+' · '+fmt(r.initial[0],0)+' · '+fmt(r.initial[1],1));
  metric(a,'Condition',label(r.condition));metric(a,'Model trained',localTime(r.revision.trained_ms));metric(a,'Revision',r.revision.id.slice(0,12));
+ if(r.room_pairing)metric(a,'Observation pairing',pairingLabel(r.room_pairing));
+ const objective=r.revision.objective_revision;
+ metric(a,'Objective at issue',objective?'Revision '+objective.number+' · '+(objective.effective_ms?localTime(objective.effective_ms):'Initial reference'):'Pre-objective-ledger reference');
  const controls=el('div',undefined,'history-controls');p.append(controls);const content=el('div');p.append(content);
  const pol=select(controls,'forecast-policy','Prediction policy',Object.entries(POLICIES),DEFAULT,render);
  function render(){
@@ -179,17 +185,22 @@ function verificationGraph(p,rows,k){
 }
 function showPerformance(p,snap){
  const c=section(p,'Prospective verification');
- for(const k of ['qualified','pending','unavailable','expired'])metric(c,label(k).replace(/^./,x=>x.toUpperCase()),String(snap.counts[k]));
- point(c,'Counts are room-horizon records issued within the selected period. Pending and unavailable targets are never treated as successful predictions.');
+ const methods=Object.keys(snap.cohorts||{});
  const controls=el('div',undefined,'history-controls');p.append(controls);
+ const method=methods.length>1?select(controls,'forecast-perf-pairing','Observation pairing',methods.map(x=>[x,pairingLabel(x)]),snap.active_pairing,render):null;
  const room=select(controls,'forecast-perf-room','Room',ROOMS.map(r=>[r,LABEL[r]]),ROOMS[0],render);
  const field=select(controls,'forecast-perf-metric','Metric',FIELDS.map((f,k)=>[f,METRICS[k]]),FIELDS[0],render);
  const horizon=select(controls,'forecast-perf-horizon','Horizon',H.map(h=>[h,h+' min']),120,render);
  const content=el('div');p.append(content);
  function render(){
+  const selectedMethod=method?.value||snap.active_pairing,cohort=snap.cohorts?.[selectedMethod]||snap;
+  c.replaceChildren(el('h3','Prospective verification','science-section-title'));
+  if(selectedMethod)point(c,pairingLabel(selectedMethod));
+  for(const key of ['qualified','pending','unavailable','expired'])metric(c,label(key).replace(/^./,x=>x.toUpperCase()),String(cohort.counts[key]));
+  point(c,'Room-horizon records issued within the selected period. Errors use the original issued forecasts across model and objective revisions. Pending and unavailable targets are not scored.');
   content.replaceChildren();const k=FIELDS.indexOf(field.value),matches=x=>x.room===room.value&&x.metric===field.value&&x.horizon_minutes===Number(horizon.value);
   const summary=section(content,'Matched performance against persistence');
-  const rows=snap.metrics.filter(matches);
+  const rows=cohort.metrics.filter(matches);
   table(summary,['Policy','Qualified','Learned','MAE ('+U[k]+')','Persistence MAE','Skill','Interval n','Coverage','Mean width'],rows.map(x=>[
    POLICIES[x.policy],String(x.qualified),String(x.learned),number(x.mae),number(x.persistence_mae),valid(x.skill)?number(x.skill*100,1)+' %':'—',
    String(x.interval_n),valid(x.coverage_pct)?number(x.coverage_pct,1)+' %':'—',number(x.mean_width)]));
@@ -197,10 +208,10 @@ function showPerformance(p,snap){
   const route=section(content,'Effective model use');
   table(route,['Policy','Model','Qualified targets'],rows.flatMap(x=>Object.entries(x.effective_models).map(([model,n])=>[POLICIES[x.policy],label(model),String(n)])));
   const daily=section(content,'Daily verification · ChST issue date');
-  const data=snap.daily.filter(matches).sort((a,b)=>a.date.localeCompare(b.date)||a.policy.localeCompare(b.policy));
+  const data=cohort.daily.filter(matches).sort((a,b)=>a.date.localeCompare(b.date)||a.policy.localeCompare(b.policy));
   verificationGraph(daily,data,k);
   table(daily,['Date','Policy','Qualified','MAE ('+U[k]+')','Persistence MAE','Skill'],data.map(x=>[x.date,POLICIES[x.policy],String(x.qualified),number(x.mae),number(x.persistence_mae),valid(x.skill)?number(x.skill*100,1)+' %':'—']));
-  if(Object.keys(snap.reasons).length){const reasons=section(content,'Unqualified targets · all rooms and horizons');for(const [reason,count] of Object.entries(snap.reasons))metric(reasons,label(reason),String(count))}
+  if(Object.keys(cohort.reasons).length){const reasons=section(content,'Unqualified targets · all rooms and horizons');for(const [reason,count] of Object.entries(cohort.reasons))metric(reasons,label(reason),String(count))}
  }
  render();
 }

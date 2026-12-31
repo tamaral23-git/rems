@@ -8,11 +8,13 @@ from copy import deepcopy
 import logging
 from pathlib import Path
 import resource
+import sqlite3
 import threading
 import time
 
 from . import model_forecast as forecast
 from . import model_multivariable as m
+from . import environmental_objectives as objectives
 
 LOG = logging.getLogger(__name__)
 POLL_SECONDS = 60
@@ -231,14 +233,25 @@ class ForecastWorker:
         next_training=0
         current_revision=None
         revision_info=None
+        attempted_objective=None
         while not self.stop.is_set():
             if forecast.path_identity(source)!=identity:
                 raise ValueError('Forecast source identity changed; operator review required')
             now=forecast.utc_ms()
             self.update(state='running',reason=None,last_attempt_ms=now,in_tick=True)
             before=proc_sample(); thread_start=time.thread_time()
-            attempt=now>=next_training
             try:
+                try:
+                    effective=objectives.snapshot_config(source,self.config)
+                    objective_id=(effective.get('_environmental_objective_snapshot') or {}).get('id')
+                except (OSError,ValueError,sqlite3.Error):
+                    # tick verifies the frozen outstanding forecasts first,
+                    # then fails closed on new training/issuance if the store
+                    # is unavailable. Do not prevent that existing scoring.
+                    objective_id=attempted_objective
+                attempt=now>=next_training or objective_id!=attempted_objective
+                if attempt:
+                    attempted_objective=objective_id
                 result=forecast.tick(db,source,self.config,train=attempt,stop=self.stop)
                 if attempt:
                     # Shared analysis lock busy: retry next tick, not in a spin.
@@ -251,7 +264,7 @@ class ForecastWorker:
                     current_revision=rev['id']
                     revision_info={'id':rev['id'],'trained_ms':rev['trained_ms'],'cutoff_ms':rev['cutoff_ms'],
                                    'training_elapsed_seconds':payload.get('elapsed_seconds'),
-                                   'source_rows':payload.get('source_rows')}
+                                   'source_rows':payload.get('source_rows'),'objective_revision':payload.get('objective_revision')}
                 after=proc_sample()
                 resources=measure(before,after,self._previous,time.thread_time()-thread_start)
                 self._previous=after
@@ -259,7 +272,7 @@ class ForecastWorker:
                 finished=forecast.utc_ms()
                 model_status=('unavailable' if revision_info is None else
                               'stale' if finished-revision_info['cutoff_ms']>forecast.MAX_MODEL_AGE else
-                              'awaiting_refit' if rev['spec_hash']!=forecast.spec_hash(forecast.policy(self.config))
+                              'awaiting_refit' if rev['spec_hash']!=forecast.spec_hash(forecast.policy(objectives.snapshot_config(source,self.config)))
                               else 'ready')
                 record_sample(db,finished,{'status':'completed','resources':resources,'tick':result,'counts':counts,
                                            'model_status':model_status})

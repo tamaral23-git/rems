@@ -13,6 +13,8 @@ from .frigidaire_analysis_service import (
 )
 from .joint_analysis import VERSION, analyze, policy
 from .scientific_engine import writer_lock
+from . import environmental_objectives as objectives
+import sqlite3
 
 LOG=logging.getLogger(__name__)
 
@@ -27,7 +29,7 @@ def cache_path(db_path):
 
 def source_key(db_path,config):
     p=Path(db_path).resolve(strict=True);st=p.stat()
-    info={'path':str(p),'dev':st.st_dev,'inode':st.st_ino,'policy':policy(config)}
+    info={'path':str(p),'dev':st.st_dev,'inode':st.st_ino,'policy':policy(objectives.snapshot_config(db_path,config))}
     return hashlib.sha256(json.dumps(info,sort_keys=True,allow_nan=False).encode()).hexdigest()
 
 
@@ -37,20 +39,24 @@ def cached(db_path,config,hours=24,*,offset=None,limit=100,revision=None,now_ms=
         raise ValueError('invalid page')
     base={'hours':hours,'version':VERSION,'authority':'read_only_observational','refresh_seconds':PRESETS[hours]}
     if not enabled(config):return {**base,'status':'disabled'}
-    try:key=source_key(db_path,config)
-    except (OSError,ValueError):return {**base,'status':'unavailable','reason':'Joint meter mapping or source unavailable'}
+    try:
+        pinned=objectives.snapshot_config(db_path,config)
+        key=source_key(db_path,pinned)
+        base['policy']=policy(pinned)
+    except (OSError,ValueError,sqlite3.Error):return {**base,'status':'unavailable','reason':'Joint meter mapping or source unavailable'}
     return read_snapshot(cache_path(db_path),key,base,hours,offset=offset,limit=limit,revision=revision,now_ms=now_ms)
 
 
 def refresh(db_path,config,hours):
     if hours not in PRESETS:raise ValueError('unsupported cache preset')
     if not enabled(config):raise ValueError('analysis disabled')
-    key=source_key(db_path,config);path=cache_path(db_path)
+    pinned=objectives.snapshot_config(db_path,config)
+    key=source_key(db_path,pinned);path=cache_path(db_path)
     # E4.2a uses the Frigidaire sidecar writer lock. Share that lock so two
     # heavy window jobs cannot contend; additionally protect the joint sidecar.
     with writer_lock(frig_cache_path(db_path)),writer_lock(path):
         try:
-            result=analyze(db_path,config,hours)
+            result=analyze(db_path,pinned,hours)
             if key!=source_key(db_path,config):raise ValueError('source changed during analysis')
             rev=publish(path,key,result)
             LOG.info('Joint analysis %sh: %s, %.2fh common coverage, %.3fs',hours,result['status'],
@@ -64,13 +70,15 @@ def refresh(db_path,config,hours):
 def serve(db_path,config,stop,*,initial_delay=75,tick=60):
     if not enabled(config) or stop.wait(initial_delay):return
     try:source_key(db_path,config)
-    except (OSError,ValueError):
-        LOG.info('Joint analysis unavailable: configure distinct meters')
-        return
-    last={}
+    except (OSError,ValueError,sqlite3.Error):
+        LOG.info('Joint analysis unavailable; will retry after configuration or store recovery')
+    last={};active_key=None
     while not stop.is_set():
         now=time.time()
         try:
+            key=source_key(db_path,config)
+            if key!=active_key:
+                last.clear();active_key=key
             for hours,interval in PRESETS.items():
                 snap=cached(db_path,config,hours,offset=0,limit=1)
                 ts=max(last.get(hours,0),(snap.get('last_attempt_ms') or 0)/1000)

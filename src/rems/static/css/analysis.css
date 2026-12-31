@@ -181,3 +181,12 @@
 .forecast-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .forecast-blue{background:#71b5fb}.forecast-orange{background:#ffba72}.forecast-green{background:#74d4a7}
 #forecast-drawer .history-controls{flex-wrap:wrap}
+
+#objective-editor{margin:0 0 12px;padding:12px}
+#objective-editor[hidden],#objective-history[hidden]{display:none}
+.objective-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.objective-fields label{display:flex;flex-direction:column;gap:5px;color:#c0d4e9}
+.objective-fields input{width:100%;min-width:0;padding:8px;background:#142337;color:#eaf0f7;border:1px solid #52667c;border-radius:4px;font:inherit}
+#objective-message:empty{display:none}
+#objective-editor .history-controls{margin:8px 0 0}
+#objective-editor button:disabled{opacity:.55}

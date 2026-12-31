@@ -9,6 +9,7 @@ from datetime import datetime, timezone, timedelta
 from statistics import median
 import sqlite3
 from .environmental_analytics import psychrometrics
+from . import observation_pairing as pairing
 
 METRICS = ('temperature_c', 'relative_humidity_pct', 'dew_point_c', 'absolute_humidity_g_m3')
 
@@ -19,22 +20,33 @@ def _dt(value):
     except (ValueError, TypeError, AttributeError):
         return None
 
-def _pair(rows, max_separation=900):
-    """Nearest-neighbor pair, consume RH once, reject invalid and poor-quality data."""
-    temp = sorted(((_dt(t), v) for t, v, q in rows['temperature'] if q in ('ok','good','valid')), key=lambda p:p[0] or datetime.min.replace(tzinfo=timezone.utc))
-    rh = sorted(((_dt(t), v) for t, v, q in rows['humidity'] if q in ('ok','good','valid')), key=lambda p:p[0] or datetime.min.replace(tzinfo=timezone.utc))
-    temp = [(t,v) for t,v in temp if t is not None]
-    rh = [(t,v) for t,v in rh if t is not None]
-    j=0; result=[]
-    for t,v in temp:
-        while j+1<len(rh) and abs((rh[j+1][0]-t).total_seconds()) <= abs((rh[j][0]-t).total_seconds()):
-            j+=1
-        if j>=len(rh) or abs((rh[j][0]-t).total_seconds())>max_separation: continue
-        computed=psychrometrics(v,rh[j][1])
-        if computed:
-            result.append({'at':t.isoformat(timespec='seconds'), 'temperature_c':float(v), 'relative_humidity_pct':float(rh[j][1]), **computed})
-            j+=1
-    return result
+def _pair(rows):
+    """Same-source, one-to-one timestamps; latest quality/value wins."""
+    def points(items):
+        out=defaultdict(dict)
+        for stamp,value,quality,source in items:
+            t=_dt(stamp)
+            if t is not None:
+                out[source][round(t.timestamp()*1000)]=(value,quality)
+        return out
+    temp=points(rows['temperature']);rh=points(rows['humidity'])
+    result=[]
+    for source in temp.keys() & rh.keys():
+        t,h=temp[source],rh[source]
+        for at,ta,ha in pairing.PairIndex(t,h,pairing.tolerance(source)).matches():
+            v,tq=t[ta];r,hq=h[ha]
+            if tq not in ('ok','good','valid') or hq not in ('ok','good','valid'):
+                continue
+            computed=psychrometrics(v,r)
+            if computed:
+                result.append({'at':datetime.fromtimestamp(at/1000,timezone.utc).isoformat(timespec='milliseconds' if at%1000 else 'seconds'),
+                               'temperature_c':float(v),'relative_humidity_pct':float(r),**computed})
+    # A device may have migrated from HTTP to MQTT. Never combine streams;
+    # if sources overlap at the exact same pair time, leave it unqualified.
+    counts=defaultdict(int)
+    for item in result: counts[item['at']]+=1
+    return sorted((item for item in result if counts[item['at']]==1),key=lambda x:_dt(x['at']))
+
 
 def _bucket(points, minutes):
     groups=defaultdict(list)
@@ -100,7 +112,7 @@ def historical_environment(db_path, config, hours=24, aggregation_minutes=15, no
             names=('internal_temperature_c','internal_humidity_pct') if d['type']=='frigidaire_cloud' else ('temperature_c','relative_humidity_pct')
             data={}
             for key,metric in zip(('temperature','humidity'),names):
-                data[key]=measurements_repo.environment_history(db, d['id'],metric,cutoff,now.isoformat(timespec='seconds'))
+                data[key]=measurements_repo.environment_history(db, d['id'],metric,cutoff,now.isoformat(timespec='seconds'),include_source=True)
             raw=_pair(data)
             values=_bucket(raw,aggregation_minutes) if aggregation_minutes else raw
             raw_devices.append({"device_id":d["id"],"label":d.get("label",d["id"]),"source":d["type"],"samples":raw})
@@ -117,4 +129,4 @@ def historical_environment(db_path, config, hours=24, aggregation_minutes=15, no
     with sqlite3.connect(db_path) as db:
         has_health=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='device_health'").fetchone()
     outdoor=history(db_path,hours,now)['samples'] if has_health else []
-    return {'indoor_minus_outdoor':outdoor_differentials(raw_devices,outdoor),'generated_at':now.isoformat(timespec='seconds'),'hours':hours,'aggregation_minutes':aggregation_minutes,'devices':output,'bedroom_minus_living_room':diffs,'method':'Paired observations <=15 min apart; optional 15-minute median of derived samples; matched buckets for room differences. No interpolation.','limitations':'Sensor offsets, time alignment, sparse sampling and equipment operating context limit causal interpretation.'}
+    return {'indoor_minus_outdoor':outdoor_differentials(raw_devices,outdoor),'generated_at':now.isoformat(timespec='seconds'),'hours':hours,'aggregation_minutes':aggregation_minutes,'devices':output,'bedroom_minus_living_room':diffs,'method':'Same-source MQTT observations <=15 s apart, synchronized sources exact; optional 15-minute median of derived samples; matched buckets for room differences. No interpolation.','limitations':'Sensor offsets, time alignment, sparse sampling and equipment operating context limit causal interpretation.'}

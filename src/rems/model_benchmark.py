@@ -19,7 +19,7 @@ from .joint_analysis import VERSION as JOINT_VERSION, analyze
 from .frigidaire_analysis_service import cache_path
 from .scientific_engine import writer_lock
 
-VERSION = 'model-benchmark-v1'
+VERSION = 'model-benchmark-v2'
 MIN_TRAIN = 48
 MIN_TEST = 24
 NEIGHBORS = 12

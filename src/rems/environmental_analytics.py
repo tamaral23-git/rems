@@ -1,5 +1,6 @@
 """Read-only psychrometric calculations from temperature and RH observations."""
 from . import production_repository as measurements_repo
+from . import observation_pairing as pairing
 import math
 import sqlite3
 from datetime import datetime, timezone, timedelta
@@ -20,6 +21,23 @@ def psychrometrics(temperature_c, relative_humidity_pct):
             'vapor_pressure_hpa': round(vapor_hpa, 3)}
 
 
+def _unique_latest_pair(db, device, metrics, source, a, b):
+    """Check the small same-source neighborhoods even for a latest-only view."""
+    tolerance=pairing.tolerance(source)
+    if not tolerance:
+        return a==b
+    start=(min(a,b)-timedelta(milliseconds=tolerance)).isoformat(timespec='seconds')
+    end=(max(a,b)+timedelta(milliseconds=tolerance+1000)).isoformat(timespec='seconds')
+    times=[]
+    for metric in metrics:
+        rows=measurements_repo.environment_history(db,device,metric,start,end,include_source=True)
+        stamps={round(datetime.fromisoformat(r[0].replace('Z','+00:00')).timestamp()*1000)
+                for r in rows if r[3]==source}
+        times.append(stamps)
+    ta,ha=round(a.timestamp()*1000),round(b.timestamp()*1000)
+    return pairing.PairIndex(*times,tolerance).match(max(ta,ha),lambda side,t:True)==(ta,ha)
+
+
 def latest_environment(db_path, config, max_pair_age_seconds=900, max_sample_age_seconds=1800, now=None):
     """Pair nearest latest T/RH samples per device; refuse stale or widely separated readings."""
     now = now or datetime.now(timezone.utc)
@@ -32,7 +50,7 @@ def latest_environment(db_path, config, max_pair_age_seconds=900, max_sample_age
             metrics = ('internal_temperature_c', 'internal_humidity_pct') if d.get('type') == 'frigidaire_cloud' else ('temperature_c', 'relative_humidity_pct')
             latest = []
             for metric in metrics:
-                row = measurements_repo.latest_environment_observation(db, d['id'], metric)
+                row = measurements_repo.latest_environment_observation(db, d['id'], metric, include_source=True)
                 latest.append(row)
             item = {'device_id': d['id'], 'label': d.get('label', d['id']), 'room': d.get('room'), 'source': d.get('type'), 'quality': 'insufficient_data'}
             if all(latest):
@@ -47,7 +65,9 @@ def latest_environment(db_path, config, max_pair_age_seconds=900, max_sample_age
                         item['quality'] = 'source_quality_unverified'
                     elif age < -60 or age > max_sample_age_seconds:
                         item['quality'] = 'stale'
-                    elif separation > max_pair_age_seconds:
+                    elif latest[0][3]!=latest[1][3] or separation > min(max_pair_age_seconds, pairing.tolerance(latest[0][3])/1000):
+                        item['quality'] = 'unpaired'
+                    elif not _unique_latest_pair(db,d['id'],metrics,latest[0][3],a,b):
                         item['quality'] = 'unpaired'
                     else:
                         computed = psychrometrics(latest[0][0], latest[1][0])

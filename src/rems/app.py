@@ -397,6 +397,47 @@ def create_app(config, db_path):
     from .forecast_analysis import ForecastAnalysisReader, PERIODS as FORECAST_PERIODS
     forecast_reader = ForecastAnalysisReader(BASE, db_path)
 
+    from . import environmental_objectives as objectives
+
+    def may_edit_objectives():
+        remote=request.remote_addr or ''
+        try: local=ipaddress.ip_address(remote).is_loopback
+        except ValueError: local=False
+        return local or remote in config.get('commands',{}).get('trusted_client_ips',[])
+
+    @app.get('/api/environmental-objectives')
+    @app.post('/api/environmental-objectives')
+    def environmental_objectives_api():
+        # A target is a scientific parameter, not device authority. The same
+        # trusted-client / same-origin boundary as other operator edits applies,
+        # but the physical command master flag is deliberately independent.
+        authorized=may_edit_objectives()
+        saved=None
+        if request.method=='POST':
+            if not authorized or request.headers.get('Origin')!=request.host_url.rstrip('/') or not request.is_json:
+                return jsonify({'error':'Objective update not authorized'}),403
+            if request.content_length is not None and request.content_length>4096:
+                return jsonify({'error':'Objective request too large'}),413
+            body=request.get_json(silent=True)
+            if not isinstance(body,dict) or set(body)!= {'expected_revision','baseline'}:
+                return jsonify({'error':'Invalid objective update'}),400
+            try:
+                baseline=objectives.validate(body['baseline'])
+                saved=objectives.write(db_path,config,expected=body['expected_revision'],baseline=baseline)
+            except objectives.Conflict as exc:
+                return jsonify({'error':str(exc)}),409
+            except (ValueError,TypeError,OverflowError) as exc:
+                return jsonify({'error':str(exc)}),400
+            except (OSError,sqlite3.Error):
+                app.logger.exception('Environmental objective update failed')
+                return jsonify({'error':'Objective store unavailable'}),503
+        try:
+            return jsonify({**objectives.status(db_path,config),'can_edit':authorized,
+                            **({'saved_revision':saved} if saved else {})})
+        except (OSError,sqlite3.Error,ValueError,KeyError,TypeError,OverflowError):
+            app.logger.exception('Environmental objectives unavailable')
+            return jsonify({'error':'Objective store unavailable'}),503
+
     @app.get('/api/forecast-analysis')
     def forecast_analysis():
         hours = request.args.get('hours', default=24, type=int)
@@ -781,6 +822,13 @@ def main():
     init_notifications(db_path)
     init_delivery(db_path)
     stop=threading.Event()
+    # Persist the existing effective baseline once. Failure does not stop
+    # acquisition or schedules; objective-dependent analytics fail closed.
+    from . import environmental_objectives as objectives
+    try: objectives.write(db_path,config)
+    except (OSError,sqlite3.Error,ValueError,TypeError,OverflowError):
+        LOG.exception('Environmental objective store unavailable')
+    config['_environmental_objective_store_required']=True
     app=create_app(config,db_path)
     for did, schedule in app.extensions['schedules'].items():
         threading.Thread(target=schedule.serve,args=(stop,),daemon=True,name='authoritative-schedule-'+did).start()
