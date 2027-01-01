@@ -1,3 +1,5 @@
+import {bindStrategies,loadStrategies} from './operating-strategies.js';
+import {bindResponseModel,loadResponseModel} from './response-model.js';
 import {bindForecastAnalysis,loadForecastAnalysis} from './forecast-analysis.js';
 import {el,localTime} from '../components/formatting.js';
 
@@ -881,6 +883,8 @@ export async function loadScientificAnalysis({automatic=false,force=false}={}){
  if($('tab-analysis').hidden)return;
  if(document.hidden)return;
  loadForecastAnalysis({automatic,force});
+ loadResponseModel({automatic,force});
+ loadStrategies({automatic,force});
  const requested=Number($('science-hours').value);
  const changed=requested!==selectedHours;
  if(automatic&&!changed){
@@ -961,6 +965,8 @@ async function loadRuns(offset){
 }
 export function bindScientificAnalysis(){
  bindForecastAnalysis();
+ bindResponseModel();
+ bindStrategies();
  bindBaseline();
  $('science-hours').addEventListener('change',()=>loadScientificAnalysis());
  bindResponseCards();

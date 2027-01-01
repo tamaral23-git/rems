@@ -239,7 +239,14 @@ class Meter:
         return p,r
 
     def summarize(self,issue):
-        a,b=issue-PRIOR,issue
+        return self.summarize_interval(issue-PRIOR,issue,issue)
+
+    def summarize_interval(self,a,b,cutoff,*,power_components=False):
+        """Qualified measured exposure, using only samples received by cutoff
+        and observed no later than the interval end. Never extrapolate edges."""
+        if not a<b<=cutoff:
+            return None
+        issue=cutoff
         lo,hi=self.bounds
         if (lo is not None and a<lo) or (hi is not None and b>hi):
             return None
@@ -247,10 +254,11 @@ class Meter:
         # sample after issue, even to estimate a midpoint/energy transition.
         times=self.times[bisect_left(self.times,a-GAP):bisect_right(self.times,b)]
         # A delayed sample must not even introduce a gap before it arrives.
-        times=[t for t in times if self.power.at(t,issue) is not None
-               or self.relay.at(t,issue) is not None]
+        times=[t for t in times if (lo is None or t>=lo) and (hi is None or t<hi)
+               and (self.power.at(t,issue) is not None or self.relay.at(t,issue) is not None)]
         pts=[self.point(t,issue) for t in times]
         covered=active=weighted=0.0
+        on_weight=off_weight=off_duration=ambiguous=0.0
         used={}
         for x,y,p,q in zip(times,times[1:],pts,pts[1:]):
             if y-x>GAP or p is None or q is None:
@@ -268,9 +276,14 @@ class Meter:
                 covered+=dur; weighted+=dur*w
                 if relay and w>=(150 if self.compressor else 2):
                     active+=dur
+                    on_weight+=dur*w
+                elif not relay:
+                    off_duration+=dur;off_weight+=dur*w
+                else:
+                    ambiguous+=dur
             for sample in (*p,*q):
                 used[sample.ident]=sample.receipt()
-        pct=100*covered/PRIOR
+        pct=100*covered/(b-a)
         if pct+1e-8<METER_COVERAGE:
             return None
         receipts=sorted(used.values())
@@ -279,7 +292,10 @@ class Meter:
              'first_observed_ms':min(r[1] for r in receipts),
              'last_observed_ms':max(r[1] for r in receipts),
              'last_received_ms':max(r[2] for r in receipts),'samples':len(receipts),
-             'receipt_sha256':hashlib.sha256(json.dumps(receipts,separators=(',',':')).encode()).hexdigest()})
+             'receipt_sha256':hashlib.sha256(json.dumps(receipts,separators=(',',':')).encode()).hexdigest(),
+             **({'active_minutes':active/MINUTE,'active_mean_w':on_weight/active if active else None,
+                 'relay_off_minutes':off_duration/MINUTE,'relay_off_mean_w':off_weight/off_duration if off_duration else None,
+                 'ambiguous_minutes':ambiguous/MINUTE} if power_components else {})})
 
 
 def fan_feature(meters,issue):

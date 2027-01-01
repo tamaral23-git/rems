@@ -121,7 +121,29 @@
 </div>
 </div><div id="forecast-tip" class="science-room-tip" role="tooltip" hidden></div>
 </section>
+<section id="response-model-card" class="zone-card science-summary-card" aria-labelledby="response-model-heading">
+<h3 id="response-model-heading"><button type="button" id="response-model-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="response-model-drawer" aria-describedby="response-model-tip">Equipment response model</button></h3>
+<p class="science-today-label" id="response-model-summary" aria-live="polite">Awaiting model evidence</p>
+<div class="science-card-readings" id="response-model-readings">
+<div class="science-today-reading"><span>Living room · matched tests</span><strong id="response-model-lv">—</strong></div>
+<div class="science-today-reading"><span>Bedroom · matched tests</span><strong id="response-model-br">—</strong></div>
+<div class="science-today-reading"><span>Living room · evidence</span><strong id="response-model-lv-status">—</strong></div>
+<div class="science-today-reading"><span>Bedroom · evidence</span><strong id="response-model-br-status">—</strong></div>
+</div><div id="response-model-tip" class="science-room-tip" role="tooltip" hidden></div>
+</section>
+<section id="strategy-card" class="zone-card science-summary-card" aria-labelledby="strategy-heading">
+<h3 id="strategy-heading"><button type="button" id="strategy-open" class="science-behavior-head" aria-haspopup="dialog" aria-controls="strategy-drawer" aria-describedby="strategy-tip">Operating strategies</button></h3>
+<p class="science-today-label" id="strategy-summary" aria-live="polite">Awaiting evaluation</p>
+<div class="science-card-readings">
+<div class="science-today-reading"><span>Fan configurations</span><strong id="strategy-count">—</strong></div>
+<div class="science-today-reading"><span>Both rooms · local support</span><strong id="strategy-support">—</strong></div>
+<div class="science-today-reading"><span>Both rooms · qualified estimates</span><strong id="strategy-estimates">—</strong></div>
+<div class="science-today-reading"><span>Decision</span><strong id="strategy-decision">Pending</strong></div>
+</div><div id="strategy-tip" class="science-room-tip" role="tooltip" hidden></div>
+</section>
 </div>
+<dialog id="strategy-drawer" class="science-detail-drawer" aria-labelledby="strategy-title"><div class="workspace-header"><h2 id="strategy-title">Operating strategies</h2><button type="button" id="strategy-close" autofocus>Close</button></div><p class="panel-note" id="strategy-period"></p><div class="science-drawer-body" id="strategy-body"></div></dialog>
+<dialog id="response-model-drawer" class="science-detail-drawer" aria-labelledby="response-model-title"><div class="workspace-header"><h2 id="response-model-title">Equipment response model</h2><button type="button" id="response-model-close" autofocus>Close</button></div><p class="panel-note" id="response-model-period"></p><div class="science-drawer-body" id="response-model-body"></div></dialog>
 <dialog id="forecast-drawer" class="science-detail-drawer" aria-labelledby="forecast-drawer-title"><div class="workspace-header"><h2 id="forecast-drawer-title">Environmental forecasting</h2><button type="button" id="forecast-close" autofocus>Close</button></div><p class="panel-note" id="forecast-drawer-period"></p><div class="science-drawer-body" id="forecast-drawer-body"></div></dialog>
 <dialog id="science-response-drawer" aria-labelledby="science-response-title">
 <div class="workspace-header"><h2 id="science-response-title">Environmental behavior</h2><button type="button" id="science-response-close" autofocus>Close</button></div>
@@ -162,6 +184,10 @@
 <p id="forecast-status" class="system-subtext">Awaiting status</p>
 <p id="forecast-resources" class="system-subtext"></p>
 <p id="forecast-training" class="system-subtext"></p>
+<div class="status-row"><strong>Equipment response modeling</strong><span id="response-model-health" class="system-health off">Awaiting status</span></div>
+<p id="response-model-system" class="system-subtext">Awaiting model evidence</p>
+<div class="status-row"><strong>Operating strategy evaluation</strong><span id="strategy-health" class="system-health off">Awaiting status</span></div>
+<p id="strategy-system" class="system-subtext">Awaiting evaluation</p>
 </div></div>
 <details class="panel" id="meter-recovery-panel" open><summary>Automatic meter recovery</summary><div class="panel-body"><p id="meter-recovery-summary" class="panel-note">Awaiting data</p><div id="meter-recovery-history"></div></div></details><div class="panel" id="router-panel"><div class="panel-body ui-pad-top">
 <div class="status-row"><strong>Router / WAN</strong><span id="router-state" class="system-health off" role="status">Awaiting check</span></div>

@@ -97,9 +97,18 @@ function renderForecastStatus(result){
  set('forecast-training',rev?`Last model fit: ${localTime(rev.trained_ms)} · ${format(rev.training_elapsed_seconds,2,' s')} · ${number(rev.source_rows)?rev.source_rows.toLocaleString():'—'} source rows${rev.objective_revision?' · Objective revision '+rev.objective_revision.number:''} · ${d.model_status==='stale'?'stale model; forecasting paused':d.model_status==='awaiting_refit'?'awaiting model refit':'Observation only'}`:d?.enabled?'No model revision yet':'');
 }
 async function renderSystemStatus(devices,status){
- const [reports,meters,commands,network,recovery,scientific,forecast]=await Promise.all([getOptionalJson('/api/reporting-health'),getOptionalJson('/api/meter-health'),getOptionalJson('/api/commands'),getOptionalJson('/api/network-health'),getOptionalJson('/api/meter-recovery'),getOptionalJson('/api/scientific-status'),getOptionalJson('/api/forecast-status')]);
+ const [reports,meters,commands,network,recovery,scientific,forecast,response,strategy]=await Promise.all([getOptionalJson('/api/reporting-health'),getOptionalJson('/api/meter-health'),getOptionalJson('/api/commands'),getOptionalJson('/api/network-health'),getOptionalJson('/api/meter-recovery'),getOptionalJson('/api/scientific-status'),getOptionalJson('/api/forecast-status'),getOptionalJson('/api/response-model-status'),getOptionalJson('/api/operating-strategies-status')]);
  const sh=scientific.data, sr=sh?.report; set('scientific-status',!sh||sh.stale?'Status unavailable or stale':`${sr?.status||'unknown'} · Backlog: ${sr?.remaining_backlog??'unknown'} · Last successful cycle: ${sh.last_success?localTime(sh.last_success*1000):'none'} · Raw retention disabled`);
  renderForecastStatus(forecast);
+ const responseState=response.data, responseBadge=document.getElementById('response-model-health'),rm=responseState?.report;
+ responseBadge.textContent=responseState?.state?.replaceAll('_',' ')||'Unavailable';
+ responseBadge.className='system-health '+(responseState?.state==='ready'?'ok':['attention','stale','deferred'].includes(responseState?.state)?'warn':'off');
+ set('response-model-system',rm?('Last fit: '+localTime(rm.trained_ms)+' · '+rm.elapsed_seconds+' s · '+rm.source_rows.toLocaleString()+' source rows · Objective revision '+(rm.objective_revision?.number??'—')+' · Observation only'):(responseState?.reason?.replaceAll('_',' ')||'Awaiting model evidence'));
+ const strategyState=strategy.data,st=strategyState?.report,sb=document.getElementById('strategy-health');
+ sb.className='system-health '+(strategyState?.state==='ready'?'ok':strategyState?.state==='attention'?'warn':'off');
+ sb.textContent=strategyState?.state==='ready'?'Ready':strategyState?.state==='attention'?'Attention':strategyState?.state==='disabled'?'Disabled':'Pending';
+ set('strategy-system',st?'Last evaluation: '+localTime(st.issued_ms)+' · '+st.counts.candidates+' candidates · '+st.counts.conditional_estimates_both+' both-room estimates · Observation only':strategyState?.reason?.replaceAll('_',' ')||'Awaiting evaluation');
+
  renderOperational(status,reports.data,meters.data,network.data,recovery.data);
  renderMeterRecovery(recovery,devices);
  const reportById=new Map((reports.data?.devices||[]).map(x=>[x.device_id,x]));

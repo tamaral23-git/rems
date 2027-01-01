@@ -459,6 +459,43 @@ def create_app(config, db_path):
             'authority':'observation_only','state':'not_started','enabled':False,
             'reason':'application_worker_not_started','thread_alive':False,'stale':False})
 
+    @app.get('/api/response-model')
+    def response_model_status():
+        worker=app.extensions.get('response_worker')
+        return jsonify(worker.snapshot() if worker is not None else {
+            'authority':'observation_only','state':'not_started','report':None,
+            'enabled':False,'reason':'application_worker_not_started'})
+
+    @app.get('/api/operating-strategies')
+    def operating_strategies():
+        worker=app.extensions.get('strategy_worker')
+        return jsonify(worker.snapshot() if worker is not None else {
+            'authority':'observation_only','state':'not_started','report':None,
+            'enabled':False,'reason':'application_worker_not_started'})
+
+    @app.get('/api/operating-strategies-status')
+    def operating_strategies_status():
+        worker=app.extensions.get('strategy_worker')
+        if worker is None:
+            return jsonify({'authority':'observation_only','state':'not_started','report':None})
+        status=worker.snapshot()
+        r=status.get('report')
+        summary={k:r[k] for k in ('issued_ms','model_revision_id','objective_revision','counts','state','version','candidate_generation_reason') if k in r} if r else None
+        if summary is not None and r.get('ranking'):
+            summary['ranking']={k:r['ranking'][k] for k in ('version','state','recent_eligible_count','recent_front_count','recent_tier_count')}
+        return jsonify({**status,'report':summary})
+
+    @app.get('/api/response-model-status')
+    def response_model_health():
+        # Keep periodic system polling separate from the scientific summary.
+        worker=app.extensions.get('response_worker')
+        if worker is None:
+            return jsonify({'authority':'observation_only','state':'not_started','report':None})
+        status=worker.snapshot()
+        r=status.get('report')
+        return jsonify({**status,'report':({k:r[k] for k in
+            ('trained_ms','elapsed_seconds','source_rows','objective_revision')} if r else None)})
+
     @app.get('/api/status')
     def status():
         with sqlite3.connect(db_path) as db:
@@ -925,6 +962,13 @@ def main():
     forecast=ForecastWorker(BASE,db_path,config,stop,repository=args.repository,
                             scientific_enabled=scientific_enabled)
     app.extensions['forecast_worker']=forecast
+    from .response_service import ResponseWorker
+    response=ResponseWorker(BASE,db_path,config,stop,repository=args.repository,
+                            scientific_enabled=scientific_enabled)
+    app.extensions['response_worker']=response
+    from .strategy_service import StrategyWorker
+    strategy=StrategyWorker(BASE,db_path,config,stop,response)
+    app.extensions['strategy_worker']=strategy
     # SIGTERM follows the same cooperative shutdown path as Ctrl-C. Flask's
     # built-in server handles KeyboardInterrupt; the finally block always
     # signals the other existing application workers as well.
@@ -936,9 +980,15 @@ def main():
         old_term=signal.signal(signal.SIGTERM,terminate)
     try:
         forecast.start()
+        response.start()
+        strategy.start()
         app.run(host='0.0.0.0',port=args.port,debug=False,use_reloader=False)
     finally:
         stop.set()
+        if not strategy.join():
+            LOG.warning('Strategy worker exceeded shutdown wait; no new evaluation will start')
+        if not response.join():
+            LOG.warning('Response worker exceeded shutdown wait; no new fit will start')
         if not forecast.join():
             LOG.warning('Forecast worker exceeded shutdown wait; no new tick will start')
         if old_term is not None:
